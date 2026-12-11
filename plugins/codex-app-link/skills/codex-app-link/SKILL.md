@@ -20,25 +20,34 @@ node $CT version        # confirms the version and path you are actually running
 
 Never reuse a `.../codex-app-link/<version>/...` path remembered from an earlier session or a summary. Plugin updates install side by side, so an old path keeps running the old version and misses its fixes and scripts.
 
+## Connecting the desktop app
+
+On ChatGPT.app 26.1209.22210, start the app with `node "$CT" launch` each time you launch it. If the app is already running normally, finish active work and quit it first. Never quit a user's running app automatically. The command reports `connected=true` after the bundled server answers. It leaves an already connected app running.
+
+All local operators with access to the same Codex home and its Unix sockets can now use the commands below. Each must run this updated script. `status` shows `via=desktop` for a loaded thread. Check the returned turn ID to verify steering. `--steer` on this connection fails if no turn is running. Use `--start-if-ended` only if a new turn is acceptable.
+
+If `status` shows `via=codex-queue`, the current GUI was launched without the adapter. Only idle sends to loaded threads work through this fallback. `mode=pending` means the CLI accepted the message but delivery is unconfirmed. Check the thread before retrying. To restore full control, quit when safe and use `launch`. Older apps that still expose `ipc.sock` can continue to run as before.
+
 **Terminal sessions.** A thread open in a terminal `codex` session is held by the shared local app-server daemon
 (`~/.codex/app-server-control/app-server-control.sock`), not the app, so the app can never take it over. `send`
 detects this (`status` shows `loadedInDaemon=true`) and talks to the daemon instead: `--steer` injects into the
 daemon's active turn, with that turn id as a precondition, and a plain send starts a turn when the thread is idle.
 Either way the message lands in the one live instance the terminal shows; no second process or fork is created.
 
-Requirements: macOS, the Codex desktop app (ChatGPT.app) running, and Node.js 22.5 or later (the script reads Codex's thread index through `node:sqlite`).
+Requires macOS, ChatGPT.app installed in /Applications and Node.js 22.5 or later with `node:sqlite`.
 
-Multiple Codex instances: set `CODEX_HOME` to the instance's home (for example `CODEX_HOME=~/.codex-work`) on every command. The script then uses that instance's socket, thread index and session files. `open codex://...` always reaches the default instance (`~/.codex`), so for any other instance the script loads a thread by sending the `codex://threads/<id>` link as a GetURL Apple Event to the process that owns that instance's socket. The first use may trigger a macOS Automation prompt. If no process owns the socket, it fails with `not-loaded-in-instance`.
+Multiple instances can run together. Set `CODEX_HOME` on every command to select the thread index, server and follow-up queue. At launch, set `CODEX_ELECTRON_USER_DATA_PATH` to the secondary instance’s existing app data directory. Leave it unset for the default profile. App Link sends deep links to the matching process. macOS may ask for Automation permission.
 
 | Command | Purpose |
 |---|---|
+| `node $CT launch` | Start the desktop with App Link control or verify the existing connection |
 | `node $CT list [--limit N] [--cwd DIR]` | Recent threads (id, title, cwd, updated) |
 | `node $CT status <id>` | `status` (idle/active), current `turnId`, `runningFor`, `queued`, `lastAgentMessage`, `loadedInApp`, `loadedInDaemon` |
 | `node $CT new --cwd DIR --text "..." [--timeout SEC] [-- <codex exec args>]` | Create a thread with the CLI, run its first turn, then load it in the app. Returns `threadId` and `finalMessage` |
 | `node $CT send <id> --text "..." [--wait] [--timeout SEC]` | Start a turn in an idle thread through the app. `--wait` blocks until it finishes and returns `lastAgentMessage` |
 | `node $CT send <id> --text "..." --queue` | New follow-up work: starts a turn if the thread is idle; otherwise queues it and delivers it as a new turn when the running turn ends, one per turn |
 | `node $CT send <id> --text "..." --steer` | Input for the running turn's own work only: answer its question or correct it |
-| `node $CT queue <id> [rm QUEUE_ID \| clear]` | List, remove or clear queued follow-ups (`~/.codex/codex-app-link-queue/`) |
+| `node $CT queue <id> [rm QUEUE_ID \| clear]` | List, remove or clear queued follow-ups (`$CODEX_HOME/codex-app-link-queue/`) |
 | `node $CT wait <id> [--timeout SEC] [--settle SEC] [--stall SEC] [--until-question] [--expect REGEX]` | Block until the **thread** is done (see "Waiting for results"). Prints `result`: `done`, `stalled`, `timeout`, `question` or `paused` (exit 0, 3, 4, 5 or 6), plus `lastAgentMessage` |
 | `node $CT read <id> [--last N]` | Final replies of the last N turns |
 | `node $CT result <id> [--marker RESULT] [--turns N]` | The latest `RESULT` block in recent replies (in or out of a code fence), parsed into `key=value` lines. Exit 6 if there is none |
@@ -47,7 +56,9 @@ Multiple Codex instances: set `CODEX_HOME` to the instance's home (for example `
 | `node $CT version` | The plugin version, script path and registry path |
 | `node $CT questions <id> [--all] [--since ISO]` | Formal questions the thread asked (`request_user_input*`), unanswered by default, with options and the answer. Exit 5 if any are pending |
 | `node $CT open <id>` | Make the app load a thread without sending anything |
-| `node $CT access <id> full [--no-open]` | Set the thread's access the way the composer's selector does (Full access). It applies from the next turn, or to the running turn. Use it after an app restart: the app reloads threads under a restricted profile (workspace write, network off) |
+| `node $CT access <id> full [--no-open]` | Apply the composer's Full access setting to this thread when authorized. The current app updates the running turn's approval reviewer and applies the permission profile from the next turn. |
+| `node $CT interrupt <id>` | Request cancellation of the current turn by ID. Verify `lastTurnStatus=aborted` with `status`. |
+| `node $CT fork <id>` | Create a separate thread with the source history. The source keeps running. |
 
 Long messages: `--file path` or `--stdin` instead of `--text`.
 
@@ -154,26 +165,23 @@ For a single message to a thread, the commands above are enough.
 
 ## How it works
 
-- **Sending:** the app listens on a private socket, `~/.codex/ipc/ipc.sock`. Each message is JSON with a 4-byte little-endian length in front. The script sends `initialize`, then `thread-owner-discovery` to find the app client that has the thread loaded, then `thread-follower-start-turn` (idle) or `thread-follower-steer-turn` (busy) to that client. This was learned from the Jevpact Codex plugin (`plugins/jevpact/src/codex.js`).
-- **Loading:** the app only answers for threads it has loaded. When a thread isn't loaded, `send` and `new` open `codex://threads/<id>` with `open -g`. That loads it in the background, but **can switch the thread shown in the app window**. `--no-open` disables this. This only happens for the default instance; see "Multiple Codex instances" above.
-- **State:** the thread index is `~/.codex/state_5.sqlite` (table `threads`, read-only). Turn state and replies come from the thread's rollout JSONL: `task_started` means busy; `task_complete` (which carries `last_agent_message`) or `turn_aborted` means idle.
-- **Creating:** `new` runs `codex exec --json` using the CLI bundled with the app (`/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex`, override with `CODEX_BIN`). The older `codex` on PATH (nvm) may reject the configured model.
-- **Queued messages:** `codex queue --thread <id> --message ...` stores a message that runs only when a client loads the thread. Opening the thread delivers it at once, so check `status` after `open` before sending.
-
-The socket protocol is private and undocumented. It was verified on 2026-10-06 against app CLI 0.160.0. If a Codex update breaks it, `request-version-mismatch` or `no-handler-for-request` errors appear. Re-check the method versions in the app bundle with `strings app.asar | grep thread-follower-`.
+- `launch` sets the CLI path for this app launch only. `desktop-cli` runs the bundled app server on a private Unix socket under `$CODEX_HOME/codex-app-link`. `desktop-stdio.mjs` carries the GUI's normal JSON messages over that socket. The adapter exits with the app. A normal launch restores the stock connection.
+- App Link asks the server for its loaded threads. It uses `turn/start`, `turn/steer` with the active turn ID, `turn/interrupt`, `thread/fork` and the same settings calls the composer makes. Terminal threads stay on the terminal daemon. Older builds use their original private IPC protocol.
+- `send`, `open`, `access` and `new` can load a thread by opening its deep link. This can switch the displayed thread and deliver queued messages. Use `--no-open` on send, access or new to prevent loading.
+- App Link reads the local thread index and rollout files. Paginated forks inherit history up to the recorded branch point. The bundled CLI runs the first turn of `new` before the GUI loads it. `CODEX_BIN` overrides the CLI for creation and the queue fallback.
 
 ## Troubleshooting
 
 | Error | Meaning / fix |
 |---|---|
-| `app-not-running` | Start the Codex desktop app (ChatGPT.app) |
+| `desktop-not-connected`, `restart-required`, `steer-unavailable` | Quit the app when safe and use `node "$CT" launch`. Verify `connected=true`. |
 | `not-loaded-in-app` | Deep link did not load the thread within 30s, and the shared daemon doesn't hold it either. Open the thread in the app manually and retry |
 | `daemon-thread` | `access` on a terminal session: set its access in that terminal |
 | A thread's commands fail with `EPERM`, no network, or no Simulator after the app restarted | The app reloaded it under a restricted profile. Run `access <id> full`, then check the next turn: the rollout's `turn_context` shows `sandbox_policy` `danger-full-access` |
-| `not-loaded-in-instance` | No running app owns the `CODEX_HOME` instance's socket. Start that instance (or open the thread in it) and retry |
+| `not-loaded-in-instance` | Check the selected Codex home and launch its matching app instance. |
 | `thread-not-indexed` | Wrong ID, or the thread was created on another machine |
 | `ENOENT` on `rollout-….jsonl` (before 0.2.18), or `zstd-unsupported` | Codex zstd-compresses idle rollouts to `.jsonl.zst` and restores them when the thread resumes. 0.2.18+ reads the compressed copy through a private cache in the temp directory; it needs Node with `zlib.zstdDecompressSync` (22.15+) |
 | `thread-busy` | A turn is running. New work: `send --queue`. Answer or correction for this turn: `send --steer` |
 | `thread-follower-start-turn-timeout`, or `not-loaded-in-app` on a thread that loads late | The turn often **did** start anyway. Run `status <id>` before retrying; resending would deliver the message twice |
-| `request-version-mismatch` / `no-handler-for-request` | The app's private protocol changed. See "How it works" |
+| `request-version-mismatch` / `no-handler-for-request` | The legacy IPC protocol changed. Use `launch` on the current desktop. |
 | `new` returns `exitCode: 1` and no `finalMessage` | The first turn failed. Read the rollout's `task_complete` event; often an unsupported model or a CLI version mismatch |

@@ -512,7 +512,9 @@ dispatch-verify-merge loop, and companion enforcement. When a project uses MSW,
 MSL and Timebox, Claude enforces them by default and assigns AWT/CGP pairs to
 Codex work threads.
 
-It needs macOS, the running Codex desktop app, and Node.js 22.5 or later. The
+On the current macOS desktop, use `node scripts/codex-thread.mjs launch`
+from the installed skill directory to start ChatGPT.app with App Link control.
+It needs Node.js 22.5 or later. The
 package is intentionally absent from the Codex marketplace because its job is
 to let Claude drive Codex. It has no hook, daemon, MCP server, or npm
 dependency.
@@ -588,7 +590,12 @@ plugins/
     README.md
     skills/codex-app-link/
       SKILL.md
-      scripts/codex-thread.mjs
+      scripts/
+        codex-thread.mjs
+        desktop-cli
+        desktop-stdio.mjs
+        app-server-socket.mjs
+        codex-progress.py
       references/
         companions.md
         operational.md

@@ -54,6 +54,7 @@ them.
 
 | Command | Purpose |
 | --- | --- |
+| `launch` | Start the desktop app with local App Link control |
 | `list` | Recent threads: id, last update, title |
 | `status <id>` | Idle or active, current turn, last reply, whether the app has it loaded |
 | `new --cwd DIR --text "..."` | Create a thread with the Codex CLI, run its first turn, then load it in the app |
@@ -67,7 +68,10 @@ them.
 | `version` | Which version and script path you are running |
 | `read <id> [--last N]` | Final replies of the last N turns |
 | `open <id>` | Make the app load a thread without sending anything |
-| `access <id> full` | Set the thread's access to Full access, as the composer's selector does (needed after an app restart) |
+| `access <id> full` | Match the current composer. Update the active turn's reviewer and set Full access for future turns. |
+| `interrupt <id>` | Stop the active turn by ID |
+| `fork <id>` | Branch the conversation with its history |
+| `send <id> --text "..." --queue` | Start when idle or queue a new turn behind running work |
 
 `scripts/codex-progress.py <id> [silence-seconds]` streams a running thread's progress notes, formal questions, approval waits, turn end and long silences. Run it under a background monitor alongside `wait` during live testing or other step-by-step process work.
 
@@ -99,30 +103,58 @@ have to re-explain the job each time you onboard a new Claude session:
 - Claude Code. This package is intentionally absent from the Codex
   marketplace, because its job is to let Claude drive Codex.
 
-## How it works
+## Connecting the app
 
-The Codex app listens on a private local socket, `~/.codex/ipc/ipc.sock`. The
-script asks the app which client has the thread loaded, then asks that client
-to start or steer a turn. Thread state and replies come from Codex's own files:
-the thread index in `~/.codex/state_5.sqlite` (read-only) and each thread's
-session log.
+Start the current desktop app from the installed skill directory with
 
-The socket protocol is private and undocumented. It was learned from the
-Jevpact Codex plugin and verified against Codex app CLI 0.160.0. A Codex update
-can break it; the skill's troubleshooting table lists the errors that signal
-this.
+```bash
+node scripts/codex-thread.mjs launch
+```
 
-Sending to a thread the app has not loaded opens its `codex://threads/<id>`
-link in the background. That can switch the thread shown in the app window.
-`--no-open` turns this off.
+If ChatGPT.app is already open normally, finish running work and quit first.
+Use this command each time you start the app. It verifies the connection and
+leaves an already connected instance alone. Once it reports `connected=true`,
+other local operators can use the updated script with the same `CODEX_HOME`.
+A loaded thread reports `via=desktop`.
 
-For a second Codex instance, set `CODEX_HOME` to its home. `open codex://...`
-always reaches the default instance, so for any other instance the script sends
-the thread link as an Apple Event to the process that owns that instance's
-socket.
+The launcher selects the bundled app server for this launch only. The GUI
+and App Link share it over a local Unix socket. The included adapter translates
+the GUI's standard input and output and exits with the server. It opens no
+network port and changes no app files or system-wide settings. The launch
+override is specific to the desktop build and was tested with ChatGPT.app
+26.1209.22210 and CLI 0.177.1.
 
-The package has no hook, daemon, MCP server, npm dependency, or persistent
-state. It is one skill and one Node script.
+A normal launch on that build leaves only the native queue fallback for idle
+sends to open threads (`via=codex-queue`). If you see `mode=pending`, check
+the thread before retrying. Older desktop builds can still use their private
+IPC socket. Terminal sessions use the shared terminal daemon.
+
+### Running two instances
+
+Each instance needs its own Codex home and GUI data directory. Existing shell
+launchers can keep their directory setup and replace their final `open` call
+with the matching command below. Set `CT` to the absolute path of this
+skill's `scripts/codex-thread.mjs`.
+
+```bash
+# Default launcher
+unset CODEX_ELECTRON_USER_DATA_PATH
+export CODEX_HOME="$HOME/.codex"
+exec node "$CT" launch
+```
+
+```bash
+# Second launcher, using its existing directories
+export CODEX_HOME="$CODEX_HOME_DIR"
+export CODEX_ELECTRON_USER_DATA_PATH="$ELECTRON_USER_DATA_DIR"
+exec node "$CT" launch
+```
+
+Either instance can start first. Operators select the instance with
+`CODEX_HOME` on every command, including `new`, `watch` and `queue`.
+The thread index, connection and follow-up queue are local to that home.
+Loading a thread can switch the visible conversation in that instance.
+Pass `--no-open` to prevent this on send, new or access.
 
 ## Install
 

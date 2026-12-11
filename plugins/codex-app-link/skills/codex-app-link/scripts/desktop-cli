@@ -1,0 +1,25 @@
+#!/bin/sh
+# Only adapt the desktop's long-lived local server. Startup sign-in and
+# ordinary CLI invocations must retain their original streams.
+set -eu
+cli=/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex
+server=false
+desktop=false
+for arg in "$@"; do
+  case "$arg" in
+    app-server) server=true ;;
+    --analytics-default-enabled) desktop=true ;;
+    --startup-oauth|--print-startup-config|--listen|--listen=*|--stdio) exec "$cli" "$@" ;;
+  esac
+done
+if ! "$server" || ! "$desktop"; then exec "$cli" "$@"; fi
+
+dir=${CODEX_HOME:-"$HOME/.codex"}/codex-app-link
+mkdir -p -m 700 "$dir"
+socket=$dir/desktop-$$.sock
+here=$(CDPATH= cd -P -- "$(dirname -- "$0")" && pwd)
+# Keep the bundled server as the app's direct child, with the original
+# arguments and environment. The adapter holds only the app's pipe ends.
+exec 3<&0
+"$CODEX_APP_LINK_NODE" "$here/desktop-stdio.mjs" "$socket" "$$" <&3 3<&- &
+exec "$cli" "$@" --listen "unix://$socket" </dev/null >/dev/null 3<&-

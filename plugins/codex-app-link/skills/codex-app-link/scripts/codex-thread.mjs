@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 // Drive Codex desktop-app threads from the terminal.
 //
-// Transport: the Codex desktop app's private IPC socket (~/.codex/ipc/ipc.sock),
-// length-prefixed JSON frames (uint32 LE + UTF-8 JSON). Protocol learned from
-// Jevpact (plugins/jevpact/src/codex.js); it is undocumented and may change
-// between Codex releases. Thread state is read from Codex's own files:
-// ~/.codex/state_5.sqlite (thread index) and the thread's rollout JSONL.
+// Current desktop and terminal clients use local app-server WebSockets.
+// Older desktop builds expose length-prefixed JSON over ipc.sock.
+// Read-only history comes from the thread index and rollout files.
 
 import net from 'node:net';
+import { fileURLToPath } from 'node:url';
+import { connect, messages, writeFrame } from './app-server-socket.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -50,7 +50,7 @@ const ACCESS_PRESETS = {
 };
 
 class Fail extends Error {
-  constructor(code, detail) { super(detail ? `${code}: ${detail}` : code); this.code = code; }
+  constructor(code, detail, options) { super(detail ? `${code}: ${detail}` : code, options); this.code = code; }
 }
 
 // ---------- IPC client ----------
@@ -64,7 +64,7 @@ class Ipc {
     await new Promise((resolve, reject) => {
       const t = setTimeout(() => reject(new Fail('connect-timeout')), this.timeoutMs);
       this.sock.once('connect', () => { clearTimeout(t); resolve(); });
-      this.sock.once('error', e => { clearTimeout(t); reject(new Fail('connect-error', e.message)); });
+      this.sock.once('error', e => { clearTimeout(t); reject(new Fail('connect-error', e.message, { cause: e })); });
     });
     this.sock.on('data', d => this.receive(d));
     this.sock.on('error', () => this.failAll(new Fail('connection-error')));
@@ -126,69 +126,39 @@ class Ipc {
   close() { this.sock?.destroy(); }
 }
 
-// ---------- Shared app-server daemon client ----------
-//
-// Terminal CLI sessions (`codex` in a terminal) don't belong to the desktop app: they
-// are clients of the shared local app-server daemon, which holds the thread. The app
-// never takes ownership of such a thread, so the IPC route above can't reach it. The
-// daemon speaks JSON-RPC over a WebSocket on a Unix socket; a second client can steer
-// or start turns on the same loaded thread, so the terminal sees the message arrive
-// and no second instance of the thread is created.
-
+// The desktop server and terminal daemon speak the same app-server protocol.
+// Only use a server that already holds the thread. Resuming it in a second
+// process can detach live work from the client that started it.
 const DAEMON_SOCKET = path.join(CODEX_HOME, 'app-server-control', 'app-server-control.sock');
+const DESKTOP_DIR = path.join(CODEX_HOME, 'codex-app-link');
 
-class Daemon {
-  constructor(timeoutMs) { this.timeoutMs = timeoutMs; this.pending = new Map(); this.buf = Buffer.alloc(0); this.nextId = 1; }
+class AppServer {
+  constructor(timeoutMs) { this.timeoutMs = timeoutMs; this.pending = new Map(); this.nextId = 1; }
 
-  async open() {
-    if (!fs.existsSync(DAEMON_SOCKET)) throw new Fail('daemon-not-running', `no app-server daemon socket at ${DAEMON_SOCKET}`);
-    this.sock = net.createConnection(DAEMON_SOCKET);
-    await new Promise((resolve, reject) => {
-      const t = setTimeout(() => reject(new Fail('daemon-connect-timeout')), this.timeoutMs);
-      this.sock.once('error', e => { clearTimeout(t); reject(new Fail('daemon-connect-error', e.message)); });
-      this.sock.once('connect', () => {
-        const key = Buffer.from(randomUUID().replace(/-/g, ''), 'hex').toString('base64');
-        this.sock.write(`GET / HTTP/1.1\r\nHost: localhost\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n`
-          + `Sec-WebSocket-Key: ${key}\r\nSec-WebSocket-Version: 13\r\n\r\n`);
-      });
-      let head = Buffer.alloc(0);
-      const onData = d => {
-        head = Buffer.concat([head, d]);
-        const end = head.indexOf('\r\n\r\n');
-        if (end < 0) return;
-        this.sock.off('data', onData);
-        clearTimeout(t);
-        if (!/^HTTP\/1\.1 101/.test(head.subarray(0, end).toString())) return reject(new Fail('daemon-handshake-failed', head.subarray(0, end).toString().split('\r\n')[0]));
-        this.sock.on('data', x => this.receive(x));
-        this.receive(head.subarray(end + 4));
-        resolve();
-      };
-      this.sock.on('data', onData);
+  async open(endpoint) {
+    if (!fs.existsSync(endpoint)) throw new Fail('daemon-not-running', `no app-server socket at ${endpoint}`);
+    try { this.sock = await connect(endpoint, this.timeoutMs); }
+    catch (e) { throw new Fail('daemon-connect-error', e.message, { cause: e }); }
+    this.receive();
+    const res = await this.request('initialize', {
+      clientInfo: { name: 'codex-app-link', title: 'codex-app-link', version: '0' },
+      ...(endpoint === DAEMON_SOCKET ? {} : { capabilities: { experimentalApi: true } }),
     });
-    this.sock.on('error', () => this.failAll(new Fail('daemon-connection-error')));
-    this.sock.on('close', () => this.failAll(new Fail('daemon-disconnected')));
-    await this.request('initialize', { clientInfo: { name: 'codex-app-link', title: 'codex-app-link', version: '0' } });
+    if (endpoint !== DAEMON_SOCKET && fs.realpathSync(res.codexHome) !== fs.realpathSync(CODEX_HOME)) {
+      throw new Fail('wrong-desktop-home', endpoint);
+    }
     this.notify('initialized');
-    return this;
   }
 
-  receive(data) {
-    this.buf = Buffer.concat([this.buf, data]);
-    for (;;) {
-      if (this.buf.length < 2) return;
-      let len = this.buf[1] & 0x7f, off = 2;
-      if (len === 126) { if (this.buf.length < 4) return; len = this.buf.readUInt16BE(2); off = 4; }
-      else if (len === 127) { if (this.buf.length < 10) return; len = Number(this.buf.readBigUInt64BE(2)); off = 10; }
-      if (this.buf.length < off + len) return;
-      const op = this.buf[0] & 0x0f, body = this.buf.subarray(off, off + len);
-      this.buf = this.buf.subarray(off + len);
-      if (op === 1) this.handle(JSON.parse(body.toString('utf8')));
-      else if (op === 9) this.frame(0xa, body); // answer pings
-    }
+  async receive() {
+    try {
+      for await (const body of messages(this.sock)) this.handle(JSON.parse(body.toString('utf8')));
+      this.failAll(new Fail('daemon-disconnected'));
+    } catch (e) { this.failAll(new Fail('daemon-connection-error', e.message)); }
   }
 
   handle(msg) {
-    if (msg.id === undefined || !this.pending.has(msg.id)) return; // notifications and server requests
+    if (msg.method || msg.id === undefined || !this.pending.has(msg.id)) return; // notifications and server requests
     const p = this.pending.get(msg.id);
     this.pending.delete(msg.id);
     clearTimeout(p.timer);
@@ -196,25 +166,14 @@ class Daemon {
     else p.resolve(msg.result);
   }
 
-  frame(op, payload) {
-    const mask = Buffer.from(randomUUID().replace(/-/g, '').slice(0, 8), 'hex');
-    const n = payload.length;
-    const head = n < 126 ? Buffer.from([0x80 | op, 0x80 | n])
-      : n < 65536 ? Buffer.concat([Buffer.from([0x80 | op, 0x80 | 126]), Buffer.from([n >> 8, n & 0xff])])
-        : (() => { const b = Buffer.alloc(10); b[0] = 0x80 | op; b[1] = 0x80 | 127; b.writeBigUInt64BE(BigInt(n), 2); return b; })();
-    const body = Buffer.from(payload);
-    for (let i = 0; i < body.length; i++) body[i] ^= mask[i % 4];
-    this.sock.write(Buffer.concat([head, mask, body]));
-  }
-
-  notify(method, params) { this.frame(1, Buffer.from(JSON.stringify({ jsonrpc: '2.0', method, ...(params ? { params } : {}) }))); }
+  notify(method, params) { writeFrame(this.sock, Buffer.from(JSON.stringify({ jsonrpc: '2.0', method, ...(params ? { params } : {}) }))); }
 
   request(method, params) {
     const id = this.nextId++;
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => { this.pending.delete(id); reject(new Fail('daemon-request-timeout', method)); }, this.timeoutMs);
       this.pending.set(id, { resolve, reject, timer, method });
-      this.frame(1, Buffer.from(JSON.stringify({ jsonrpc: '2.0', id, method, params })));
+      writeFrame(this.sock, Buffer.from(JSON.stringify({ jsonrpc: '2.0', id, method, params })));
     });
   }
 
@@ -226,28 +185,48 @@ class Daemon {
   close() { this.sock?.destroy(); }
 }
 
-async function withDaemon(fn, timeoutMs = 8000) {
-  const d = await new Daemon(timeoutMs).open();
-  try { return await fn(d); } finally { d.close(); }
+async function withServer(fn, timeoutMs = 8000, endpoint = DAEMON_SOCKET) {
+  const d = new AppServer(timeoutMs);
+  try { await d.open(endpoint); return await fn(d); } finally { d.close(); }
 }
 
-// Whether the shared daemon has this thread loaded. A missing daemon means "no".
+async function loaded(d, threadId) {
+  for (let cursor = null; ;) {
+    const r = await d.request('thread/loaded/list', cursor ? { cursor } : {});
+    if (r.data.includes(threadId)) return true;
+    if (!r.nextCursor) return false;
+    cursor = r.nextCursor;
+  }
+}
+
 async function daemonHolds(threadId) {
   if (!fs.existsSync(DAEMON_SOCKET)) return false;
-  try {
-    return await withDaemon(async d => {
-      for (let cursor = null; ;) {
-        const r = await d.request('thread/loaded/list', cursor ? { cursor } : {});
-        if ((r.data || []).includes(threadId)) return true;
-        if (!r.nextCursor) return false;
-        cursor = r.nextCursor;
-      }
-    }, 3000);
-  } catch { return false; }
+  try { return await withServer(d => loaded(d, threadId), 3000); }
+  catch { return false; }
 }
 
-// The daemon's own view of the newest turn: authoritative for steering preconditions.
-async function daemonLatestTurn(d, threadId) {
+function desktopSockets() {
+  if (!fs.existsSync(DESKTOP_DIR)) return [];
+  return fs.readdirSync(DESKTOP_DIR).filter(name => /^desktop-\d+\.sock$/.test(name))
+    .map(name => path.join(DESKTOP_DIR, name)).filter(file => fs.existsSync(file));
+}
+
+async function findDesktop(threadId) {
+  let available = null;
+  for (const endpoint of desktopSockets()) {
+    try {
+      const hasThread = await withServer(d => threadId ? loaded(d, threadId) : true, 3000, endpoint);
+      if (hasThread) return { endpoint, loaded: !!threadId };
+      available = endpoint;
+    } catch (e) {
+      if (!['ENOENT', 'ECONNREFUSED'].includes(e.cause?.code) && e.code !== 'daemon-not-running') throw e;
+    }
+  }
+  return available && { endpoint: available, loaded: false };
+}
+
+// Steering must match the server's active turn even when the rollout lags.
+async function serverLatestTurn(d, threadId) {
   const r = await d.request('thread/turns/list', { threadId, limit: 1, sortDirection: 'desc' });
   return (r.data || [])[0] || null;
 }
@@ -289,14 +268,35 @@ function readableRollout(rolloutPath) {
   const dir = path.join(os.tmpdir(), 'codex-app-link-rollouts');
   const cached = path.join(dir, path.basename(rolloutPath));
   const src = fs.statSync(zst);
-  if (!fs.existsSync(cached) || fs.statSync(cached).mtimeMs !== src.mtimeMs) {
+  // utimes stores the time in whole milliseconds, so the copy's mtime differs from the
+  // source's by a fraction of one: an exact comparison never matched, and every call
+  // decompressed the file again (3.39 GB written per 75 s by one watcher, 2026-12-01).
+  const current = fs.existsSync(cached) && Math.abs(fs.statSync(cached).mtimeMs - src.mtimeMs) < 1;
+  if (!current) {
     fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+    removeAbandonedCopies(dir, path.basename(cached));
     const tmp = `${cached}.${process.pid}.tmp`;
-    fs.writeFileSync(tmp, zlib.zstdDecompressSync(fs.readFileSync(zst)), { mode: 0o600 });
-    fs.utimesSync(tmp, src.atime, src.mtime);
-    fs.renameSync(tmp, cached);
+    try {
+      fs.writeFileSync(tmp, zlib.zstdDecompressSync(fs.readFileSync(zst)), { mode: 0o600 });
+      fs.utimesSync(tmp, src.atime, src.mtime);
+      fs.renameSync(tmp, cached);
+    } finally {
+      try { fs.unlinkSync(tmp); } catch { /* renamed, or never written */ }
+    }
   }
   return cached;
+}
+
+// A caller's time limit can end a call while it writes its copy; the unfinished
+// `<name>.<pid>.tmp` then stays (32 files, 8.75 GB in 26 hours, 2026-12-01).
+// Remove those whose writing process no longer exists.
+function removeAbandonedCopies(dir, name) {
+  for (const entry of fs.readdirSync(dir)) {
+    const match = entry.startsWith(`${name}.`) && /^(\d+)\.tmp$/.exec(entry.slice(name.length + 1));
+    if (!match) continue;
+    try { process.kill(Number(match[1]), 0); continue; } catch (error) { if (error.code !== 'ESRCH') continue; }
+    try { fs.unlinkSync(path.join(dir, entry)); } catch { /* another call removed it */ }
+  }
 }
 
 // Rollout files grow without bound (long threads pass hundreds of MB), and every
@@ -304,14 +304,14 @@ function readableRollout(rolloutPath) {
 // the end, a chunk at a time, and stop as soon as the answer is known. Lines are
 // split on the newline byte and decoded individually, so multi-byte characters
 // never straddle a chunk boundary.
-function* linesFromEnd(rolloutPath) {
+function* linesFromEnd(rolloutPath, start = 0) {
   const fd = fs.openSync(rolloutPath, 'r');
   const size = 1024 * 1024;
   let pos = fs.fstatSync(fd).size;
   let carry = Buffer.alloc(0); // start of a line whose beginning is in an earlier chunk
   try {
-    while (pos > 0) {
-      const len = Math.min(size, pos);
+    while (pos > start) {
+      const len = Math.min(size, pos - start);
       pos -= len;
       const chunk = Buffer.alloc(len);
       fs.readSync(fd, chunk, 0, len, pos);
@@ -336,7 +336,12 @@ function turnState(rolloutPath) {
   const state = { status: 'unknown', turnId: null, lastTurnId: null, lastTurnStatus: null, lastAgentMessage: null };
   const ended = new Map(); // turnId -> end event, collected from the end of the file
   let latestEnd = null;
+  let fork = false;
   for (const line of linesFromEnd(rolloutPath)) {
+    if (line.includes('"forked_from_ordinal_exclusive"')) {
+      const rec = parseRecord(line);
+      if (rec?.type === 'session_meta' && Number.isInteger(rec.payload?.forked_from_ordinal_exclusive)) fork = true;
+    }
     if (!line.includes('"task_') && !line.includes('"turn_aborted"')) continue; // cheap prefilter
     const rec = parseRecord(line);
     if (!rec || rec.type !== 'event_msg') continue;
@@ -360,21 +365,48 @@ function turnState(rolloutPath) {
     state.status = 'idle'; state.lastTurnId = latestEnd.turn_id ?? null;
     state.lastTurnStatus = latestEnd.type === 'task_complete' ? 'completed' : 'aborted';
   }
+  if (state.status === 'unknown' && fork) {
+    // A fresh fork inherits completed history, never its parent's running turn.
+    const [last] = completedTurns(rolloutPath);
+    return { ...state, status: 'idle', lastTurnId: last?.turnId ?? null,
+      lastTurnStatus: last?.status ?? null, lastAgentMessage: last?.message ?? null };
+  }
   const lastComplete = latestEnd?.type === 'task_complete' ? latestEnd : [...ended.values()].find(e => e.type === 'task_complete');
   state.lastAgentMessage = lastComplete?.last_agent_message ?? null;
   return state;
 }
 
+// Paginated forks store only their own suffix. The parent's ordinal at the
+// branch point excludes every subsequent turn, including sibling work.
+function* completionsFromEnd(rolloutPath) {
+  let before = Infinity;
+  const seen = new Set();
+  while (!seen.has(rolloutPath)) {
+    seen.add(rolloutPath);
+    let parent;
+    for (const line of linesFromEnd(rolloutPath)) {
+      if (line.includes('"forked_from_ordinal_exclusive"')) {
+        const rec = parseRecord(line);
+        if (rec?.type === 'session_meta') parent = rec.payload;
+      }
+      if (!line.includes('"task_complete"') && !line.includes('"turn_aborted"')) continue;
+      if (before === Infinity || parseRecord(line)?.ordinal < before) yield line;
+    }
+    if (!parent?.forked_from_id || !Number.isInteger(parent.forked_from_ordinal_exclusive)) return;
+    before = Math.min(before, parent.forked_from_ordinal_exclusive);
+    rolloutPath = locate(parent.forked_from_id).rollout_path;
+  }
+}
+
 // The last `limit` completed or aborted turns, oldest first.
 function completedTurns(rolloutPath, limit = 1) {
   const turns = [];
-  for (const line of linesFromEnd(rolloutPath)) {
-    if (turns.length >= limit) break;
-    if (!line.includes('"task_complete"') && !line.includes('"turn_aborted"')) continue;
+  for (const line of completionsFromEnd(rolloutPath)) {
     const rec = parseRecord(line);
     const p = rec?.payload || {};
     if (rec?.type === 'event_msg' && (p.type === 'task_complete' || p.type === 'turn_aborted')) {
       turns.push({ turnId: p.turn_id, status: p.type === 'task_complete' ? 'completed' : 'aborted', completedAt: p.completed_at ?? rec.timestamp, message: p.last_agent_message ?? null });
+      if (turns.length >= limit) break;
     }
   }
   return turns.reverse();
@@ -467,19 +499,45 @@ function pendingQuestions(rolloutPath, sinceMs = 0) {
   return questionsIn(rolloutPath, sinceMs).filter(q => !q.answeredAt);
 }
 
-async function status(threadId, { needOwner = true } = {}) {
+// Current desktop builds can hold the thread without listening on ipc.sock.
+// Lock files survive app exits. Check the live writer before queueing anything.
+function desktopWriter(threadId, error) {
+  if (error.code !== 'app-not-running' && error.cause?.code !== 'ECONNREFUSED') return false;
+  const lock = path.join(CODEX_HOME, 'thread-writer-locks', `${threadId}.lock`);
+  if (!fs.existsSync(lock)) return false;
+  const pid = spawnSync('lsof', ['-t', lock], { encoding: 'utf8' }).stdout?.trim();
+  if (!/^\d+$/.test(pid)) return false;
+  const cmd = spawnSync('ps', ['-ww', '-p', pid, '-o', 'command='], { encoding: 'utf8' }).stdout;
+  return !!cmd?.startsWith('/Applications/ChatGPT.app/Contents/Resources/codex-cli/') && cmd.includes(' app-server --analytics-default-enabled');
+}
+
+function desktopRoute(endpoint) {
+  return { via: 'desktop', ownerId: path.basename(endpoint, '.sock'), endpoint };
+}
+
+async function route(threadId) {
+  const desktop = await findDesktop(threadId);
+  if (desktop?.loaded) return desktopRoute(desktop.endpoint);
+  let error;
+  try { return { via: 'ipc', ownerId: await withIpc(ipc => owner(ipc, threadId), 3000) }; }
+  catch (e) { error = e; }
+  if (await daemonHolds(threadId)) return { via: 'daemon' };
+  if (desktopWriter(threadId, error)) return { via: 'codex-queue' };
+  return { endpoint: desktop?.endpoint, error };
+}
+
+async function status(threadId) {
   const t = locate(threadId);
   const s = turnState(t.rollout_path);
-  let ownerClientId = null, ownerError = null;
-  if (needOwner) {
-    try { ownerClientId = await withIpc(ipc => owner(ipc, threadId)); }
-    catch (e) { ownerError = e.code || e.message; }
-  }
-  const loadedInDaemon = !ownerClientId && await daemonHolds(threadId);
+  const target = await route(threadId).catch(error => ({ error }));
+  const ownerClientId = target.ownerId ?? null;
+  const ownerError = target.endpoint ? null : target.error?.code ?? null;
+  const loadedInApp = !!ownerClientId || target.via === 'codex-queue';
+  const loadedInDaemon = target.via === 'daemon';
   const queued = readQueue(threadId).length;
   const runningFor = s.status === 'active' && s.startedAt ? `${Math.round((Date.now() - s.startedAt) / 60_000)}m` : null;
   return { threadId, title: t.title, cwd: t.cwd, model: t.model, archived: !!t.archived, rolloutPath: t.rollout_path,
-    ...s, runningFor, queued: queued || null, loadedInApp: !!ownerClientId, ownerClientId, ownerError, loadedInDaemon,
+    ...s, runningFor, queued: queued || null, loadedInApp, ownerClientId, ownerError, loadedInDaemon, via: target.via,
     rule: s.status === 'active' ? RULES.active : null };
 }
 
@@ -506,11 +564,11 @@ function formatQuestions(list) {
 //              count, so an old unanswered one can't end every wait at once.
 // Always returns a result object (never throws on timeout) so callers see state.
 async function waitIdle(threadId, { turnId = null, timeoutMs = 3 * 3600_000, pollMs = 15_000,
-  settleMs = 45_000, stallMs = 45 * 60_000, untilQuestion = false } = {}) {
+  settleMs = 45_000, stallMs = 45 * 60_000, untilQuestion = false, forDelivery = false } = {}) {
   const t = locate(threadId);
   const started = Date.now();
   const deadline = started + timeoutMs;
-  let idleSince = null;
+  let idleSince = null, idleTurnId;
   for (;;) {
     const s = turnState(t.rollout_path);
     const now = Date.now();
@@ -522,8 +580,14 @@ async function waitIdle(threadId, { turnId = null, timeoutMs = 3 * 3600_000, pol
       }
     }
     const pastTurn = !turnId || s.lastTurnId !== turnId || s.status === 'idle';
-    if (s.status === 'idle' && pastTurn) {
-      idleSince ??= now;
+    // The deliverer waits for the current turn. Other callers wait through
+    // pending follow-ups, including the gap before the deliverer sends one.
+    if (s.status === 'idle' && pastTurn && (forDelivery || !readQueue(threadId).length)) {
+      // A whole turn can run between polls.
+      if (idleSince === null || idleTurnId !== s.lastTurnId) {
+        idleSince = now;
+        idleTurnId = s.lastTurnId;
+      }
       if (now - idleSince >= settleMs) {
         return { threadId, result: 'done', waitedSeconds: Math.round((now - started) / 1000), ...s };
       }
@@ -540,6 +604,41 @@ async function waitIdle(threadId, { turnId = null, timeoutMs = 3 * 3600_000, pol
     }
     await sleep(Math.min(pollMs, Math.max(1000, deadline - now)));
   }
+}
+
+// Electron's profile lock is a hostname-PID symlink and can outlive a crash.
+// A different profile running the same app must not block this one.
+function profileRunning(profile) {
+  const dir = profile || path.join(os.homedir(), 'Library', 'Application Support', 'Codex');
+  let lock;
+  try { lock = fs.readlinkSync(path.join(dir, 'SingletonLock')); }
+  catch (error) { if (error.code === 'ENOENT') return false; throw error; }
+  const pid = /-(\d+)$/.exec(lock)?.[1];
+  if (!pid) return false;
+  const app = spawnSync('ps', ['-ww', '-p', pid, '-o', 'comm='], { encoding: 'utf8' });
+  return app.stdout?.trim() === '/Applications/ChatGPT.app/Contents/MacOS/ChatGPT';
+}
+
+async function launch() {
+  if (await findDesktop()) return { connected: true, launched: false };
+  const profile = process.env.CODEX_ELECTRON_USER_DATA_PATH;
+  if (!IS_DEFAULT_HOME && !profile) throw new Fail('missing-user-data-path', 'set CODEX_ELECTRON_USER_DATA_PATH for this instance');
+  const cli = fileURLToPath(new URL('./desktop-cli', import.meta.url));
+  fs.accessSync(cli, fs.constants.X_OK);
+  if (profileRunning(profile)) throw new Fail('restart-required', 'quit this desktop profile when safe, then run launch again');
+  const args = ['-n', '-g', '--env', `CODEX_CLI_PATH=${cli}`, '--env', `CODEX_APP_LINK_NODE=${process.execPath}`,
+    '--env', `CODEX_HOME=${path.resolve(CODEX_HOME)}`];
+  if (profile) args.push('--env', `CODEX_ELECTRON_USER_DATA_PATH=${path.resolve(profile)}`);
+  args.push('/Applications/ChatGPT.app');
+  if (profile) args.push('--args', `--user-data-dir=${path.resolve(profile)}`);
+  const result = spawnSync('/usr/bin/open', args, { encoding: 'utf8' });
+  if (result.status !== 0) throw new Fail('open-failed', result.error?.message || result.stderr.trim());
+  const deadline = Date.now() + 30_000;
+  do {
+    await sleep(2000);
+    if (await findDesktop()) return { connected: true, launched: true };
+  } while (Date.now() < deadline);
+  throw new Fail('desktop-not-connected', 'the app did not open an App Link connection within 30s');
 }
 
 // The app only answers for threads it has loaded (opened at least once since it
@@ -561,9 +660,21 @@ function run(a) {
   return reply && !reply.isNil() ? 'sent' : 'error: ' + (err[0] ? ObjC.unwrap(err[0].localizedDescription) : 'unknown');
 }`;
 
-function openInInstance(threadId) {
-  const owner = spawnSync('lsof', ['-t', SOCKET], { encoding: 'utf8' });
-  const pid = String(owner.stdout || '').trim().split('\n')[0];
+function desktopPid(endpoint) {
+  let pid = /^desktop-(\d+)\.sock$/.exec(path.basename(endpoint))?.[1];
+  while (/^\d+$/.test(pid) && Number(pid) > 1) {
+    const row = spawnSync('ps', ['-ww', '-p', pid, '-o', 'ppid=,command='], { encoding: 'utf8' }).stdout?.trim();
+    const match = /^(\d+)\s+(\/Applications\/ChatGPT\.app\/Contents\/\S+)/.exec(row);
+    if (!match) break;
+    if (match[2] === '/Applications/ChatGPT.app/Contents/MacOS/ChatGPT') return pid;
+    pid = match[1];
+  }
+  throw new Fail('not-loaded-in-instance', 'could not identify the desktop owning this server');
+}
+
+function openInInstance(threadId, endpoint) {
+  const pid = endpoint ? desktopPid(endpoint)
+    : spawnSync('lsof', ['-t', SOCKET], { encoding: 'utf8' }).stdout?.trim().split('\n')[0];
   if (!/^\d+$/.test(pid)) {
     throw new Fail('not-loaded-in-instance', `no running app owns ${SOCKET}; start the app instance for CODEX_HOME=${CODEX_HOME}, `
       + 'or open the thread in it, then retry');
@@ -574,20 +685,34 @@ function openInInstance(threadId) {
   }
 }
 
-async function ensureLoaded(threadId, { open = true } = {}) {
-  const probe = () => withIpc(ipc => owner(ipc, threadId), 3000);
-  try { return { ownerId: await probe(), opened: false }; }
-  catch (e) { if (!open || !['request-timeout', 'no-client-found'].includes(e.code)) throw e; }
-  if (IS_DEFAULT_HOME) {
+async function ensureLoaded(threadId, { open = true } = {}, target) {
+  target ??= await route(threadId);
+  if (target.via === 'daemon') throw new Fail('daemon-thread', 'this thread is held by the terminal daemon');
+  if (target.via) return { ...target, opened: false };
+  if (!open) throw new Fail('not-loaded-in-app', 'the thread is not open and --no-open was specified');
+  if (!target.endpoint && !['request-timeout', 'no-client-found'].includes(target.error?.code)) {
+    throw new Fail('desktop-not-connected', 'start the desktop with codex-thread launch to control unloaded threads');
+  }
+  // With multiple GUI instances, Launch Services may choose a different
+  // window from the one whose server answered our probe.
+  const multiple = target.endpoint && spawnSync('pgrep', ['-x', 'ChatGPT'], { encoding: 'utf8' }).stdout?.trim().includes('\n');
+  if (IS_DEFAULT_HOME && !multiple && !process.env.CODEX_ELECTRON_USER_DATA_PATH) {
     const r = spawnSync('open', ['-g', `codex://threads/${threadId}`]);
     if (r.status !== 0) throw new Fail('open-failed', String(r.stderr || '').trim());
   } else {
-    openInInstance(threadId);
+    openInInstance(threadId, target.endpoint);
   }
   const deadline = Date.now() + 30_000;
   while (Date.now() < deadline) {
     await sleep(2000);
-    try { return { ownerId: await probe(), opened: true }; } catch { /* still loading */ }
+    if (target.endpoint) {
+      if (await withServer(d => loaded(d, threadId), 3000, target.endpoint)) {
+        return { ...desktopRoute(target.endpoint), opened: true };
+      }
+    } else {
+      try { return { via: 'ipc', ownerId: await withIpc(ipc => owner(ipc, threadId), 3000), opened: true }; }
+      catch { /* still loading */ }
+    }
   }
   throw new Fail('not-loaded-in-app', 'opened the thread link but the app did not take ownership within 30s');
 }
@@ -602,12 +727,25 @@ async function access(threadId, mode, { open = true } = {}) {
   const threadSettings = ACCESS_PRESETS[mode];
   if (!threadSettings) throw new Fail('invalid-access-mode', `${mode}; expected one of: ${Object.keys(ACCESS_PRESETS).join(', ')}`);
   const t = locate(threadId);
-  let appOwner = null;
-  try { appOwner = await withIpc(ipc => owner(ipc, threadId), 3000); } catch { /* not app-owned */ }
-  if (!appOwner && await daemonHolds(threadId)) {
-    throw new Fail('daemon-thread', 'this thread is a terminal session on the shared app-server daemon; set its access in that terminal');
+  const { ownerId, opened, endpoint, via } = await ensureLoaded(threadId, { open });
+  if (via === 'codex-queue') throw new Fail('restart-required', 'use codex-thread launch for desktop access changes');
+  if (endpoint) {
+    return withServer(async d => {
+      const turn = await serverLatestTurn(d, threadId);
+      await d.request('thread/settings/update', { threadId, ...threadSettings });
+      // Like the composer, only publish the reviewer to an already-running turn.
+      const result = { threadId, mode, applied: true, appliedTo: 'next-turn', openedInApp: opened, via };
+      if (turn?.status === 'inProgress') {
+        try {
+          await d.request('turn/settings/update', { threadId, turnId: turn.id, approvalsReviewer: threadSettings.approvalsReviewer });
+          result.reviewerAppliedTo = turn.id;
+        } catch (error) {
+          throw new Fail('reviewer-update-unconfirmed', `Full access applied to subsequent turns. Reviewer update for ${turn.id} unconfirmed. ${error.message}`);
+        }
+      }
+      return result;
+    }, START_TIMEOUT_MS, endpoint);
   }
-  const { ownerId, opened } = appOwner ? { ownerId: appOwner, opened: false } : await ensureLoaded(threadId, { open });
   const s = turnState(t.rollout_path);
   return withIpc(async ipc => {
     const res = await ipc.request('thread-follower-update-thread-settings', {
@@ -618,23 +756,26 @@ async function access(threadId, mode, { open = true } = {}) {
   }, 15000);
 }
 
-// A thread held by the shared daemon (a terminal CLI session) is driven through the
-// daemon, on the instance it already holds: steer requires the daemon's active turn id,
-// so a message can never land in a different turn or start a parallel one.
-async function sendViaDaemon(threadId, text, { steer, wait, timeoutMs }) {
-  let result = await withDaemon(async d => {
-    const turn = await daemonLatestTurn(d, threadId);
+async function sendViaServer(threadId, text, { steer, wait, timeoutMs, startIfEnded, rollout }, { endpoint, via, opened, ownerId }) {
+  let result = await withServer(async d => {
+    const turn = await serverLatestTurn(d, threadId);
     const input = [{ type: 'text', text, text_elements: [] }];
     if (turn?.status === 'inProgress') {
       if (!steer) throw new Fail('thread-busy', busyHint(turn.id));
       const r = await d.request('turn/steer', { threadId, expectedTurnId: turn.id, input, clientUserMessageId: randomUUID() });
+      if (r.turnId !== turn.id && (endpoint || r.turnId != null)) throw new Fail('invalid-steer-response', 'server did not confirm the expected turn');
       return { mode: 'steer', turnId: r.turnId ?? turn.id };
+    }
+    if (endpoint && !startIfEnded) {
+      if (steer) throw new Fail('turn-ended', 'there is no running turn to steer');
+      const recorded = fs.existsSync(rollout) && turnState(rollout);
+      if (recorded?.status === 'active') throw new Fail('thread-busy', 'the log still shows a running turn. Use --start-if-ended to accept the server’s idle state.');
     }
     const r = await d.request('turn/start', { threadId, input, clientUserMessageId: randomUUID() });
     if (typeof r.turn?.id !== 'string') throw new Fail('invalid-start-turn-response', JSON.stringify(r).slice(0, 300));
     return { mode: 'start', turnId: r.turn.id };
-  }, 15000);
-  result = { accepted: true, threadId, via: 'daemon', ...result };
+  }, START_TIMEOUT_MS, endpoint);
+  result = { accepted: true, threadId, via, ownerClientId: ownerId, openedInApp: opened, ...result };
   if (wait && result.turnId) {
     const done = await waitIdle(threadId, { turnId: result.turnId, timeoutMs });
     result = { ...result, turnStatus: done.lastTurnStatus, lastAgentMessage: done.lastAgentMessage };
@@ -642,15 +783,44 @@ async function sendViaDaemon(threadId, text, { steer, wait, timeoutMs }) {
   return result;
 }
 
+const START_TIMEOUT_MS = 15000; // Same start acknowledgement window as desktop IPC.
+
+async function sendViaDesktopQueue(threadId, rollout, text, { steer, wait, timeoutMs }) {
+  const state = turnState(rollout);
+  if (steer) throw new Fail('steer-unavailable', 'use codex-thread launch for same-turn steering');
+  if (state.status === 'active') throw new Fail('thread-busy', busyHint(state.turnId));
+  if (state.status !== 'idle') throw new Fail('thread-state-unknown');
+  const offset = fs.statSync(rollout).size;
+  const result = spawnSync(CODEX_BIN, ['queue', '--thread', threadId, '--message', text], { encoding: 'utf8' });
+  if (result.status !== 0) throw new Fail('queue-failed', result.error?.message || result.stderr?.trim());
+
+  // The CLI acknowledges storage. Only the new user message proves delivery.
+  const receipt = { accepted: true, threadId, via: 'codex-queue' };
+  const deadline = Date.now() + START_TIMEOUT_MS;
+  for (;;) {
+    for (const line of linesFromEnd(rollout, offset)) {
+      if (!line.includes('"UserMessage"')) continue;
+      const p = parseRecord(line)?.payload;
+      if (p?.type !== 'item_completed' || p.item?.type !== 'UserMessage' || !p.turn_id ||
+          !p.item.content?.some(c => c.type === 'text' && c.text === text)) continue;
+      const started = { ...receipt, mode: 'start', turnId: p.turn_id };
+      if (!wait) return started;
+      const done = await waitIdle(threadId, { turnId: p.turn_id, timeoutMs });
+      return { ...started, turnStatus: done.lastTurnStatus, lastAgentMessage: done.lastAgentMessage };
+    }
+    if (Date.now() >= deadline) return { ...receipt, mode: 'pending', message: 'Codex queued the message. Delivery is unconfirmed. Do not resend.' };
+    await sleep(2000);
+  }
+}
+
 async function send(threadId, text, { steer = false, wait = false, timeoutMs, open = true, startIfEnded = false } = {}) {
   if (!text || !text.trim()) throw new Fail('empty-message');
   const t = locate(threadId);
-  // Route first: an app-owned thread uses the app's IPC; a thread the shared daemon holds
-  // (a terminal session) uses the daemon. Only a thread neither holds is opened in the app.
-  let appOwner = null;
-  try { appOwner = await withIpc(ipc => owner(ipc, threadId), 3000); } catch { /* not app-owned */ }
-  if (!appOwner && await daemonHolds(threadId)) return sendViaDaemon(threadId, text, { steer, wait, timeoutMs });
-  const { ownerId, opened } = appOwner ? { ownerId: appOwner, opened: false } : await ensureLoaded(threadId, { open });
+  const target = await route(threadId);
+  const dest = target.via === 'daemon' ? target : await ensureLoaded(threadId, { open }, target);
+  if (dest.via === 'codex-queue') return sendViaDesktopQueue(threadId, t.rollout_path, text, { steer, wait, timeoutMs });
+  if (dest.via !== 'ipc') return sendViaServer(threadId, text, { steer, wait, timeoutMs, startIfEnded, rollout: t.rollout_path }, dest);
+  const { ownerId, opened } = dest;
   // Read state only after loading: opening can start a turn for queued messages.
   // Codex has been seen to lose a large thread's session file while the thread keeps running
   // in the app. The app still accepts messages by thread id, so without the file, --steer
@@ -699,7 +869,7 @@ async function send(threadId, text, { steer = false, wait = false, timeoutMs, op
       result = { ...result, turnStatus: done.lastTurnStatus, lastAgentMessage: done.lastAgentMessage };
     }
     return result;
-  }, 15000);
+  }, START_TIMEOUT_MS);
 }
 
 // Protocol reminders printed with command output (as `rule: ...`), so the rule that governs
@@ -724,7 +894,7 @@ const busyHint = turnId => `turn ${turnId} is running. New work: --queue (delive
 
 // A per-thread follow-up queue. A message queued for a busy thread is delivered as a new turn
 // when the running turn ends, one message per turn, by a detached deliverer (one per thread).
-const QUEUE_DIR = path.join(os.homedir(), '.codex', 'codex-app-link-queue');
+const QUEUE_DIR = path.join(CODEX_HOME, 'codex-app-link-queue');
 const queueFile = id => path.join(QUEUE_DIR, `${id}.json`);
 function readQueue(id) {
   try { return JSON.parse(fs.readFileSync(queueFile(id), 'utf8')); } catch { return []; }
@@ -740,7 +910,7 @@ function delivererAlive(id) {
 }
 function startDeliverer(id) {
   if (delivererAlive(id)) return;
-  const child = spawn(process.execPath, [new URL(import.meta.url).pathname, 'deliver', id],
+  const child = spawn(process.execPath, [fileURLToPath(import.meta.url), 'deliver', id],
     { detached: true, stdio: 'ignore' });
   child.unref();
 }
@@ -760,7 +930,7 @@ async function deliver(threadId) {
   try {
     for (;;) {
       if (!readQueue(threadId).length) return;
-      const w = await waitIdle(threadId, { settleMs: 20_000, timeoutMs: 24 * 3600_000 });
+      const w = await waitIdle(threadId, { settleMs: 20_000, timeoutMs: 24 * 3600_000, forDelivery: true });
       if (w.result !== 'done') continue;
       const items = readQueue(threadId);
       if (!items.length) return;
@@ -1142,6 +1312,7 @@ function textArg(opt) {
 }
 
 const USAGE = `codex-thread <command>     (<thread> = a thread ID or a name from "track")
+  launch                                   start ChatGPT.app with local App Link control
   status  <thread>                         turn state, last reply, whether the app has it loaded
   read    <thread> [--last N]              last N completed turns' final replies (default 1)
   wait    <thread> [--timeout SEC=10800] [--settle SEC=45] [--stall SEC=2700] [--poll SEC=15] [--turn ID]
@@ -1170,11 +1341,11 @@ const USAGE = `codex-thread <command>     (<thread> = a thread ID or a name from
   new     --cwd DIR (--text T | --file F) [--no-open] [--timeout SEC] [-- <extra codex exec args>]
   open    <thread>                         make the app load the thread (background deep link)
   access  <thread> full [--no-open]        set the thread's access like the composer's selector (Full access);
-                                           applies from the next turn, or to the running turn
+                                           current desktop updates the live reviewer and next turn’s profile
   list    [--limit N] [--cwd DIR]          recent threads from the local index
   queue   <thread> [rm QUEUE_ID | clear]   queued follow-ups for a busy thread (send --queue adds one)
   interrupt <thread>                       stop the running turn (as the app's stop button)
-  fork    <thread>                         new thread with this one's history (daemon thread/fork)
+  fork    <thread>                         new thread with this one's history (app-server thread/fork)
   rules   [--json]                         the protocol reminders commands print as rule: lines
   version                                  plugin version and this script's path`;
 
@@ -1188,6 +1359,7 @@ async function main() {
   if (['status', 'read', 'wait', 'questions', 'result', 'send', 'open', 'access', 'queue', 'deliver', 'fork', 'interrupt'].includes(cmd)) pos[0] = resolveRef(pos[0], reg);
   let out;
   switch (cmd) {
+    case 'launch': out = await launch(); break;
     case 'status': out = await status(pos[0]); break;
     case 'read': {
       const t = locate(pos[0]);
@@ -1223,10 +1395,10 @@ async function main() {
     }
     case 'track': out = track(pos[0], pos.slice(1), opt, regFile); break;
     case 'version': {
-      const here = path.dirname(new URL(import.meta.url).pathname);
+      const here = path.dirname(fileURLToPath(import.meta.url));
       let version = 'unknown';
       try { version = JSON.parse(fs.readFileSync(path.join(here, '../../../.claude-plugin/plugin.json'), 'utf8')).version; } catch { /* not in a plugin */ }
-      out = { version, script: new URL(import.meta.url).pathname, registry: regFile };
+      out = { version, script: fileURLToPath(import.meta.url), registry: regFile };
       break;
     }
     case 'questions': {
@@ -1275,15 +1447,17 @@ async function main() {
       const tt = locate(pos[0]);
       const s = turnState(tt.rollout_path);
       if (s.status !== 'active') { out = { interrupted: false, reason: 'no running turn', turnId: s.turnId }; break; }
-      let appOwner = null;
-      try { appOwner = await withIpc(ipc => owner(ipc, pos[0]), 3000); } catch { /* not app-owned */ }
-      if (appOwner) {
+      const target = await route(pos[0]);
+      const appOwner = target.ownerId;
+      if (target.via === 'ipc') {
         const r = await withIpc(ipc => ipc.request('thread-follower-interrupt-turn',
           { conversationId: pos[0], mode: 'user-stop', expectedTurnId: s.turnId }, appOwner), 15000);
         out = { interrupted: true, turnId: r.result?.result?.interruptedTurnId ?? s.turnId };
-      } else if (await daemonHolds(pos[0])) {
-        await withDaemon(d => d.request('turn/interrupt', { threadId: pos[0], turnId: s.turnId }), 15000);
-        out = { interrupted: true, turnId: s.turnId, via: 'daemon' };
+      } else if (target.via === 'daemon' || target.via === 'desktop') {
+        await withServer(d => d.request('turn/interrupt', { threadId: pos[0], turnId: s.turnId }), START_TIMEOUT_MS, target.endpoint);
+        out = { interrupted: true, turnId: s.turnId, via: target.via };
+      } else if (target.via === 'codex-queue') {
+        throw new Fail('restart-required', 'use codex-thread launch for interruption');
       } else throw new Fail('not-loaded', 'neither the app nor the daemon holds this thread');
       out.rule = 'interrupted: say why in your next message to the thread, sent as a new turn.';
       break;
@@ -1291,14 +1465,20 @@ async function main() {
     case 'fork': {
       // A fork is a new thread with the source's history, started by a process that reads the current
       // config (model, context window, auto-compaction limit). The source keeps running until stopped.
-      const r = await withDaemon(d => d.request('thread/fork', { threadId: pos[0] }), 60000);
+      const target = await route(pos[0]);
+      const r = await withServer(d => d.request('thread/fork', { threadId: pos[0], excludeTurns: true }), 60000, target.endpoint);
       const forkId = r.thread?.id ?? r.threadId ?? null;
       out = { source: pos[0], fork: forkId, raw: forkId ? undefined : JSON.stringify(r).slice(0, 400),
         rule: 'fork: archive or stop the source so two threads never do the same work; track the fork under the old name.' };
       break;
     }
     case 'rules': out = opt.json ? RULES : Object.entries(RULES).map(([k, v]) => `${k}: ${v}`).join('\n'); break;
-    case 'open': out = { threadId: pos[0], ...(await ensureLoaded((locate(pos[0]), pos[0]))) }; break;
+    case 'open': {
+      locate(pos[0]);
+      const { via, ownerId, opened } = await ensureLoaded(pos[0]);
+      out = { threadId: pos[0], via, ownerId, opened };
+      break;
+    }
     case 'access': out = await access(pos[0], pos[1], { open: !opt['no-open'] }); break;
     case 'new': {
       const created = await create({ cwd: opt.cwd, prompt: textArg(opt), extra: opt._rest || [], timeoutMs });
@@ -1306,7 +1486,7 @@ async function main() {
       if (!opt['no-open']) {
         try { loaded = await ensureLoaded(created.threadId); } catch (e) { loadError = e.code || e.message; }
       }
-      out = { ...created, loadedInApp: !!loaded.ownerId, ownerClientId: loaded.ownerId, loadError, rule: RULES.created };
+      out = { ...created, loadedInApp: !!loaded.ownerId || loaded.via === 'codex-queue', ownerClientId: loaded.ownerId, loadError, rule: RULES.created };
       break;
     }
     case 'list': {
