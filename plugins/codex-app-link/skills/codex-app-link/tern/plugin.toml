@@ -1,0 +1,6 @@
+schema = 1
+id = "codex-app-link"
+name = "Codex App Link"
+version = "0.2.20"
+description = "Address an open Codex ACP chat through its Tern composer."
+window = "window.luau"

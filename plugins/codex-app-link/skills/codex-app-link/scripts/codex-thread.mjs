@@ -1,13 +1,15 @@
 #!/usr/bin/env node
 // Drive Codex desktop-app threads from the terminal.
 //
-// Current desktop and terminal clients use local app-server WebSockets.
+// Current desktop and shared CLI clients use local app-server WebSockets.
+// Tern ACP chats use the window plugin and native Codex rollout receipts.
 // Older desktop builds expose length-prefixed JSON over ipc.sock.
 // Read-only history comes from the thread index and rollout files.
 
 import net from 'node:net';
 import { fileURLToPath } from 'node:url';
 import { connect, messages, writeFrame } from './app-server-socket.mjs';
+import { Tern } from './tern.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -522,6 +524,8 @@ async function route(threadId) {
   try { return { via: 'ipc', ownerId: await withIpc(ipc => owner(ipc, threadId), 3000) }; }
   catch (e) { error = e; }
   if (await daemonHolds(threadId)) return { via: 'daemon' };
+  const ternOwner = await tern.owner(threadId);
+  if (ternOwner) return { via: 'tern', ownerId: ternOwner };
   if (desktopWriter(threadId, error)) return { via: 'codex-queue' };
   return { endpoint: desktop?.endpoint, error };
 }
@@ -532,12 +536,13 @@ async function status(threadId) {
   const target = await route(threadId).catch(error => ({ error }));
   const ownerClientId = target.ownerId ?? null;
   const ownerError = target.endpoint ? null : target.error?.code ?? null;
-  const loadedInApp = !!ownerClientId || target.via === 'codex-queue';
+  const loadedInTern = target.via === 'tern';
+  const loadedInApp = (!!ownerClientId && !loadedInTern) || target.via === 'codex-queue';
   const loadedInDaemon = target.via === 'daemon';
   const queued = readQueue(threadId).length;
   const runningFor = s.status === 'active' && s.startedAt ? `${Math.round((Date.now() - s.startedAt) / 60_000)}m` : null;
   return { threadId, title: t.title, cwd: t.cwd, model: t.model, archived: !!t.archived, rolloutPath: t.rollout_path,
-    ...s, runningFor, queued: queued || null, loadedInApp, ownerClientId, ownerError, loadedInDaemon, via: target.via,
+    ...s, runningFor, queued: queued || null, loadedInApp, ownerClientId, ownerError, loadedInDaemon, loadedInTern, via: target.via,
     rule: s.status === 'active' ? RULES.active : null };
 }
 
@@ -728,6 +733,7 @@ async function access(threadId, mode, { open = true } = {}) {
   if (!threadSettings) throw new Fail('invalid-access-mode', `${mode}; expected one of: ${Object.keys(ACCESS_PRESETS).join(', ')}`);
   const t = locate(threadId);
   const { ownerId, opened, endpoint, via } = await ensureLoaded(threadId, { open });
+  if (via === 'tern') throw new Fail('tern-thread', 'set permissions in the Tern composer');
   if (via === 'codex-queue') throw new Fail('restart-required', 'use codex-thread launch for desktop access changes');
   if (endpoint) {
     return withServer(async d => {
@@ -784,6 +790,34 @@ async function sendViaServer(threadId, text, { steer, wait, timeoutMs, startIfEn
 }
 
 const START_TIMEOUT_MS = 15000; // Same start acknowledgement window as desktop IPC.
+const tern = new Tern(CODEX_HOME, START_TIMEOUT_MS);
+
+async function dispatchTern(t, ownerClientId, state, method, params) {
+  const rolloutPath = t.rollout_path;
+  return tern.dispatch({ threadId: t.id, ownerClientId, rolloutPath, lastTurnId: state.lastTurnId }, method, params, () => {
+    const now = turnState(rolloutPath);
+    return now.lastTurnId === state.lastTurnId && now.status === state.status;
+  });
+}
+
+async function sendViaTern(t, ownerClientId, text, { steer, startIfEnded, wait, timeoutMs }) {
+  const s = turnState(t.rollout_path);
+  if (s.status === 'unknown') throw new Fail('thread-state-unknown');
+  if (s.turnId && !steer) throw new Fail('thread-busy', busyHint(s.turnId));
+  if (!s.turnId && steer && !startIfEnded) throw new Fail('turn-ended', 'there is no running turn to steer');
+  const mode = s.turnId ? 'steer' : 'start';
+  const reply = await dispatchTern(t, ownerClientId, s, 'turn/' + mode, {
+    expectedTurnId: s.turnId, input: [{ type: 'text', text }],
+  });
+  const turnId = reply.turnId ?? reply.turn.id;
+  const result = { accepted: true, threadId: t.id, via: 'tern', ownerClientId, openedInApp: false, mode, turnId };
+  if (wait) {
+    const done = await waitIdle(t.id, { turnId, timeoutMs });
+    result.turnStatus = done.lastTurnStatus;
+    result.lastAgentMessage = done.lastAgentMessage;
+  }
+  return result;
+}
 
 async function sendViaDesktopQueue(threadId, rollout, text, { steer, wait, timeoutMs }) {
   const state = turnState(rollout);
@@ -813,11 +847,16 @@ async function sendViaDesktopQueue(threadId, rollout, text, { steer, wait, timeo
   }
 }
 
-async function send(threadId, text, { steer = false, wait = false, timeoutMs, open = true, startIfEnded = false } = {}) {
+async function send(threadId, text, { steer = false, wait = false, timeoutMs, open = true, startIfEnded = false, ternOnly = false } = {}) {
   if (!text || !text.trim()) throw new Fail('empty-message');
   const t = locate(threadId);
   const target = await route(threadId);
+  if (ternOnly && target.via !== 'tern') throw new Fail('tern-pane-gone');
   const dest = target.via === 'daemon' ? target : await ensureLoaded(threadId, { open }, target);
+  if (dest.via === 'tern') {
+    try { return await sendViaTern(t, dest.ownerId, text, { steer, startIfEnded, wait, timeoutMs }); }
+    catch (e) { e.via = 'tern'; throw e; }
+  }
   if (dest.via === 'codex-queue') return sendViaDesktopQueue(threadId, t.rollout_path, text, { steer, wait, timeoutMs });
   if (dest.via !== 'ipc') return sendViaServer(threadId, text, { steer, wait, timeoutMs, startIfEnded, rollout: t.rollout_path }, dest);
   const { ownerId, opened } = dest;
@@ -914,9 +953,11 @@ function startDeliverer(id) {
     { detached: true, stdio: 'ignore' });
   child.unref();
 }
-function enqueue(threadId, text, turnId) {
+function enqueue(threadId, text, turnId, via, open) {
   const items = readQueue(threadId);
   const item = { id: randomUUID().slice(0, 8), queuedAt: new Date().toISOString(), afterTurn: turnId, text };
+  if (via === 'tern') item.ternOnly = true;
+  if (!open) item.open = false;
   items.push(item);
   writeQueue(threadId, items);
   startDeliverer(threadId);
@@ -939,9 +980,10 @@ async function deliver(threadId) {
       // an item left queued would then be delivered twice.
       const before = turnState(locate(threadId).rollout_path).turnId;
       writeQueue(threadId, items.slice(1));
-      try { await send(threadId, item.text, {}); }
+      try { await send(threadId, item.text, { open: item.open, ternOnly: item.ternOnly }); }
       catch (e) {
-        const started = turnState(locate(threadId).rollout_path).turnId !== before;
+        if (e.ambiguous) throw e; // A late Tern receipt must not cause a second delivery.
+        const started = !item.ternOnly && turnState(locate(threadId).rollout_path).turnId !== before;
         if (!started) writeQueue(threadId, [item, ...readQueue(threadId)]);
         if (e.code === 'thread-busy' || started) continue;
         throw e;
@@ -1421,7 +1463,7 @@ async function main() {
       try { out = await send(pos[0], text, { steer: !!opt.steer, wait: !!opt.wait, timeoutMs, open: !opt['no-open'], startIfEnded: !!opt['start-if-ended'] }); }
       catch (e) {
         if (!(opt.queue && e.code === 'thread-busy')) throw e;
-        out = enqueue(pos[0], text, turnState(locate(pos[0]).rollout_path).turnId);
+        out = enqueue(pos[0], text, turnState(locate(pos[0]).rollout_path).turnId, e.via, !opt['no-open']);
       }
       out = { ...out, rule: RULES[out.mode === 'start' ? 'start' : out.mode] ?? null };
       break;
@@ -1453,6 +1495,9 @@ async function main() {
         const r = await withIpc(ipc => ipc.request('thread-follower-interrupt-turn',
           { conversationId: pos[0], mode: 'user-stop', expectedTurnId: s.turnId }, appOwner), 15000);
         out = { interrupted: true, turnId: r.result?.result?.interruptedTurnId ?? s.turnId };
+      } else if (target.via === 'tern') {
+        await dispatchTern(tt, appOwner, s, 'turn/interrupt', {});
+        out = { interrupted: true, turnId: s.turnId, via: target.via };
       } else if (target.via === 'daemon' || target.via === 'desktop') {
         await withServer(d => d.request('turn/interrupt', { threadId: pos[0], turnId: s.turnId }), START_TIMEOUT_MS, target.endpoint);
         out = { interrupted: true, turnId: s.turnId, via: target.via };

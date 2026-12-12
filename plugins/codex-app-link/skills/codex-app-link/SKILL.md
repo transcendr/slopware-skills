@@ -1,11 +1,11 @@
 ---
 name: codex-app-link
-description: Create Codex threads and send messages into Codex desktop-app (GUI) threads, then wait for and read their replies, so Claude can orchestrate Codex agents. Use when the user asks to message, direct, steer, start, check on, or hand work to a Codex thread or agent (often given as a thread ID like 01a10323-9edd-...), or to run Codex as a sub-agent.
+description: Create Codex threads and message desktop, CLI, or Tern Codex chats, then wait for and read their replies. Use when the user asks to message, direct, steer, start, check on, or hand work to a Codex thread or agent (often given as a thread ID like 01a10323-9edd-...), or to run Codex as a sub-agent.
 ---
 
 # Codex App Link
 
-`scripts/codex-thread.mjs` drives Codex threads from the terminal. It sends messages through the Codex desktop app, or through the shared app-server daemon for a thread open in a terminal `codex` session, works whether or not the thread is in the foreground, and reads replies from Codex's own session files. By default, output is compact text, to save tokens in an agent's context:
+`scripts/codex-thread.mjs` sends messages through the Codex desktop app, the shared CLI daemon, or the Tern window plugin. The thread can be in the background. Replies come from Codex's session files. By default, output is compact text:
 - one line of `key=value` scalars;
 - then the agent's reply (`lastAgentMessage`) as raw, unescaped text.
 
@@ -32,7 +32,13 @@ If `status` shows `via=codex-queue`, the current GUI was launched without the ad
 (`~/.codex/app-server-control/app-server-control.sock`), not the app, so the app can never take it over. `send`
 detects this (`status` shows `loadedInDaemon=true`) and talks to the daemon instead: `--steer` injects into the
 daemon's active turn, with that turn id as a precondition, and a plain send starts a turn when the thread is idle.
-Either way the message lands in the one live instance the terminal shows; no second process or fork is created.
+Either way the message lands in the instance shown in the terminal.
+
+### Tern Codex chats
+
+For Tern’s built-in Codex ACP chat, run `tern plugin install "$(dirname "$CT")/../tern"` once. The window plugin uses a private, per-user Unix socket. It requires Tern and Node.js on PATH. It installs no Codex hooks. Keep using the normal commands with the chat’s `CODEX_HOME`. Check for `via=tern` and `loadedInTern=true` on `status`.
+
+App Link matches the Codex thread writer to the Tern pane. A send requires a clear composer. Handle drafts, attachments, prompts, access changes and slash commands in Tern. Steering and interruption check the current turn before dispatch and verify the actual turn ID afterward. Tern selects the turn at dispatch time. If delivery is uncertain, read the chat before taking further action. A queued Tern message remains bound to Tern. If its pane was closed or the composer blocked delivery, reopen the chat, clear the obstruction and use `queue <thread>` to restart delivery.
 
 Requires macOS, ChatGPT.app installed in /Applications and Node.js 22.5 or later with `node:sqlite`.
 
@@ -177,6 +183,9 @@ For a single message to a thread, the commands above are enough.
 | `desktop-not-connected`, `restart-required`, `steer-unavailable` | Quit the app when safe and use `node "$CT" launch`. Verify `connected=true`. |
 | `not-loaded-in-app` | Deep link did not load the thread within 30s, and the shared daemon doesn't hold it either. Open the thread in the app manually and retry |
 | `daemon-thread` | `access` on a terminal session: set its access in that terminal |
+| `tern-not-connected`, `tern-pane-gone` | Check `tern plugin list` and the open Codex chat. Use the same macOS account and Codex home. |
+| `tern-draft-present`, `tern-composer-busy`, `tern-waiting-for-input` | Leave the draft intact. Let the user finish the pending input in Tern. |
+| `tern-turn-mismatch`, `tern-delivery-unconfirmed`, `tern-timeout` | Inspect the live transcript. A message may already have arrived. Avoid automatic retries. |
 | A thread's commands fail with `EPERM`, no network, or no Simulator after the app restarted | The app reloaded it under a restricted profile. Run `access <id> full`, then check the next turn: the rollout's `turn_context` shows `sandbox_policy` `danger-full-access` |
 | `not-loaded-in-instance` | Check the selected Codex home and launch its matching app instance. |
 | `thread-not-indexed` | Wrong ID, or the thread was created on another machine |

@@ -2,10 +2,10 @@
 
 > **Claude orchestrates. Codex threads do the work.**
 
-Codex App Link lets Claude Code drive threads in the Codex desktop app. Claude
-can create a thread, send it a message, steer a running turn, wait for the
-thread to finish, and read the reply. The threads stay ordinary Codex app
-threads, so you can open, watch, and continue any of them in the app.
+Codex App Link lets Claude Code create Codex threads and work with open
+desktop, terminal, and Tern chats. Claude can send a message, steer a
+running turn, queue a follow-up, interrupt work, wait and read the reply.
+The thread stays in the client where you opened it.
 
 [Read the canonical skill](skills/codex-app-link/SKILL.md) ·
 [View all Slopware Skills](../../README.md)
@@ -127,7 +127,31 @@ override is specific to the desktop build and was tested with ChatGPT.app
 A normal launch on that build leaves only the native queue fallback for idle
 sends to open threads (`via=codex-queue`). If you see `mode=pending`, check
 the thread before retrying. Older desktop builds can still use their private
-IPC socket. Terminal sessions use the shared terminal daemon.
+IPC socket. Native CLI sessions use the shared terminal daemon.
+
+### Tern Codex chats
+
+Tern runs Codex through the Agent Client Protocol (ACP). Install the bundled
+Tern window plugin once per Mac. Set `CT` to the installed skill’s
+`scripts/codex-thread.mjs` and use the thread ID of an open chat.
+
+```bash
+tern plugin install "$(dirname "$CT")/../tern"
+node "$CT" status "$THREAD_ID"
+```
+
+Look for `via=tern` and `loadedInTern=true`. No Codex hooks or restart are
+needed. Each operator uses App Link 0.2.20 or later under the same macOS
+account and selects the chat’s `CODEX_HOME`. Tested with Tern 0.9.41 and
+codex-acp 2.1.1. A native CLI running in a Tern shell keeps using the daemon.
+
+The plugin matches the thread’s writer to the foreground ACP process and
+submits a single composer event without focusing the pane. It refuses to
+overwrite a draft, send through an approval prompt, or run a slash command
+as message text. Use Tern for permission changes. Tern chooses the current
+turn when it handles an event. App Link checks the turn before sending and
+verifies the resulting ID in Codex’s transcript. A mismatch or missing
+receipt needs inspection before retrying. Queued Tern work stays in Tern.
 
 ### Running two instances
 

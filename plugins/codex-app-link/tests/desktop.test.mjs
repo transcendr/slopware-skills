@@ -1,15 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
+import { createInterface } from 'node:readline';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { messages, writeFrame } from '../skills/codex-app-link/scripts/app-server-socket.mjs';
+import { receipt } from '../skills/codex-app-link/scripts/tern.mjs';
 
 const cli = fileURLToPath(new URL('../skills/codex-app-link/scripts/codex-thread.mjs', import.meta.url));
 const run = promisify(execFile);
@@ -17,21 +19,22 @@ const run = promisify(execFile);
 function fixture(t, userHome) {
   const home = fs.mkdtempSync('/tmp/app-link-');
   const db = new DatabaseSync(path.join(home, 'state_5.sqlite'));
-  db.exec('CREATE TABLE threads(id TEXT, rollout_path TEXT, cwd TEXT, model TEXT, title TEXT, archived INTEGER)');
+  db.exec("CREATE TABLE threads(id TEXT, rollout_path TEXT, cwd TEXT, model TEXT, title TEXT, archived INTEGER, source TEXT DEFAULT 'vscode')");
   t.after(() => { db.close(); fs.rmSync(home, { recursive: true }); });
   const thread = (records, id = randomUUID()) => {
     const log = path.join(home, id + '.jsonl');
-    db.prepare('INSERT INTO threads VALUES(?,?,?,NULL,NULL,0)').run(id, log, home);
+    db.prepare('INSERT INTO threads (id,rollout_path,cwd,archived) VALUES(?,?,?,0)').run(id, log, home);
     fs.writeFileSync(log, records.map(r => JSON.stringify(r)).join('\n') + '\n');
     return id;
   };
+  const env = { ...process.env, HOME: userHome ?? home, CODEX_HOME: home };
   async function invoke(...args) {
     const { stdout } = await run(process.execPath, [cli, ...args, '--json'], {
-      env: { ...process.env, HOME: userHome ?? home, CODEX_HOME: home }, cwd: home,
+      env, cwd: home,
     });
     return JSON.parse(stdout);
   }
-  return { home, thread, invoke };
+  return { home, thread, invoke, env, db };
 }
 
 const event = (ordinal, type, turn_id, last_agent_message) =>
@@ -174,6 +177,85 @@ test('a connected desktop leaves a terminal-owned thread on its own server', asy
   }, true);
   assert.equal((await invoke('send', id, '--steer', '--text', 'input')).via, 'daemon');
   await assert.rejects(invoke('access', id, 'full'), e => JSON.parse(e.stderr).error === 'daemon-thread');
+});
+
+test('Tern routes by writer and foreground ACP process, preserving busy and draft refusals', async t => {
+  const { home, thread, invoke, env, db } = fixture(t);
+  const id = thread([event(0, 'task_started', 'running')]);
+  const log = path.join(home, id + '.jsonl');
+  const locks = path.join(home, 'thread-writer-locks');
+  fs.mkdirSync(locks);
+  fs.writeFileSync(path.join(locks, id + '.lock'), '');
+  const sockets = path.join(home, '.local/share/codex-app-link/tern');
+  fs.mkdirSync(sockets, { recursive: true, mode: 0o700 });
+  env.PATH = home + path.delimiter + env.PATH;
+  for (const [command, body] of Object.entries({
+    lsof: 'if [ "$2" = -t ]; then echo 33; else printf "n%s\\n" "$HOME"/thread-writer-locks/*.lock; fi',
+    ps: 'case "$3" in 33) echo "22 /bin/codex";; 22) echo "11 /bin/node";; 11) echo "1 /bin/tern";; esac',
+    tern: 'echo "{\\"pane\\":$2,\\"foreground\\":{\\"pid\\":$2,\\"argv\\":[\\"tern\\",\\"acp\\"]}}"',
+  })) fs.writeFileSync(path.join(home, command), '#!/bin/sh\n' + body + '\n', { mode: 0o700 });
+
+  const watcher = fs.watch(sockets);
+  const ready = once(watcher, 'change');
+  const child = spawn(process.execPath, [path.join(path.dirname(cli), '../tern/bridge.mjs')], { env, cwd: home });
+  t.after(() => { watcher.close(); child.stdin.end(); });
+  await Promise.race([ready, once(child, 'exit').then(() => assert.fail('bridge exited before listening'))]);
+  watcher.close();
+  const sent = [];
+  createInterface({ input: child.stdout }).on('line', line => {
+    const r = JSON.parse(line);
+    const reply = data => child.stdin.write(JSON.stringify({ id: r.id, ...data }) + '\n');
+    if (r.op === 'list') return reply({ panes: [44, 11] });
+    assert.equal(r.pane, 11);
+    sent.push(r.op);
+    if (r.text === 'draft') return reply({ error: 'tern-draft-present' });
+    const record = r.op === 'interrupt' ? event(2, 'turn_aborted', 'running')
+      : event(r.op === 'start' ? 4 : 1, 'item_completed', r.op === 'start' ? 'next' : 'running');
+    if (r.text) record.payload.item = { type: 'UserMessage', content: [{ type: 'text', text: r.text.trim() }] };
+    if (r.op === 'start') fs.appendFileSync(log, JSON.stringify(event(3, 'task_started', 'next')) + '\n');
+    fs.appendFileSync(log, JSON.stringify(record) + '\n');
+    reply({ submitted: true });
+  });
+  const error = code => e => JSON.parse(e.stderr).error === code;
+  const s = await invoke('status', id);
+  assert.equal(s.via, 'tern');
+  assert.equal(s.loadedInApp, false);
+  assert.equal(s.loadedInTern, true);
+  await assert.rejects(invoke('send', id, '--text', 'busy'), error('thread-busy'));
+  await assert.rejects(invoke('send', id, '--steer', '--text', 'draft'), error('tern-draft-present'));
+  const queue = path.join(home, 'codex-app-link-queue', id + '.json');
+  fs.mkdirSync(path.dirname(queue));
+  fs.writeFileSync(queue + '.lock', String(process.pid)); // Keep delivery under the test's control.
+  await invoke('send', id, '--queue', '--no-open', '--text', 'later');
+  const [item] = JSON.parse(fs.readFileSync(queue, 'utf8'));
+  assert.equal(item.ternOnly, true);
+  assert.equal(item.open, false);
+  const r = await invoke('send', id, '--no-open', '--steer', '--text', 'line one\nπ\n');
+  assert.equal(r.turnId, 'running');
+  assert.equal((await invoke('interrupt', id)).interrupted, true);
+  await assert.rejects(invoke('send', id, '--steer', '--text', 'late'), error('turn-ended'));
+  await assert.rejects(invoke('send', id, '--text', '/logout'), error('tern-command'));
+  assert.equal((await invoke('send', id, '--text', 'next')).turnId, 'next');
+  const other = thread([event(0, 'task_started', 'other')]);
+  fs.writeFileSync(path.join(locks, other + '.lock'), '');
+  await assert.rejects(invoke('send', id, '--steer', '--text', 'uncertain'), error('ambiguous-thread-writer'));
+  db.prepare('UPDATE threads SET source = ? WHERE id = ?').run('{"subagent":"review"}', other);
+  assert.equal((await invoke('status', id)).via, 'tern');
+  await assert.rejects(invoke('send', other, '--steer', '--text', 'wrong'), error('ambiguous-thread-writer'));
+  assert.deepEqual(sent, ['steer', 'steer', 'interrupt', 'start']);
+});
+
+test('Tern accepts only matching native receipts and never retries a mismatched turn', () => {
+  const r = event(1, 'item_completed', 'changed');
+  r.payload.thread_id = 'chat';
+  r.payload.item = { type: 'UserMessage', content: [{ type: 'text', text: 'message' }] };
+  assert.equal(receipt(r, 'start', 'old', 'message', 'other'), undefined);
+  assert.equal(receipt(r, 'start', 'old', 'other', 'chat'), undefined);
+  assert.throws(() => receipt(r, 'steer', 'old', 'message', 'chat'), { code: 'tern-turn-mismatch', ambiguous: true });
+  assert.throws(() => receipt(r, 'start', 'changed', 'message', 'chat'), { code: 'tern-turn-mismatch', ambiguous: true });
+  assert.equal(receipt(event(2, 'turn_aborted', 'new'), 'interrupt', 'old'), undefined);
+  assert.equal(receipt(event(3, 'task_started', 'old'), 'compact', 'old'), undefined);
+  assert.deepEqual(receipt(event(4, 'task_started', 'new'), 'compact', 'old'), {});
 });
 
 test('desktop transport preserves split frames, Unicode, pings and extended lengths', async () => {

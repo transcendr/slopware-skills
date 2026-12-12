@@ -33,7 +33,7 @@
     },
     {
       "name": "codex-app-link",
-      "description": "Let Claude Code create, message, steer, wait on, and read Codex desktop-app threads.",
+      "description": "Let Claude Code start Codex threads and work with open desktop, terminal, and Tern chats.",
       "source": "./plugins/codex-app-link",
       "category": "productivity"
     },

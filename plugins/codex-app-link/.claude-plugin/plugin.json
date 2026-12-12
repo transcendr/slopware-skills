@@ -1,7 +1,7 @@
 {
   "name": "codex-app-link",
-  "version": "0.2.19",
-  "description": "Let Claude Code create, message, steer, wait on, and read Codex desktop-app threads.",
+  "version": "0.2.20",
+  "description": "Let Claude Code start Codex threads and work with open desktop, terminal, and Tern chats.",
   "author": {
     "name": "Slopware Engineer",
     "url": "https://x.com/aienginerd"
