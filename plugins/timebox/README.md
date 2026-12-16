@@ -79,11 +79,10 @@ or persistent state.
 
 ## In the Slopware Dev Stack
 
-Timebox is the convergence envelope. Around the [CODER
-Loop](../coder-loop/README.md), one authorized AWT/CGP clock belongs to the
-CODER coordinator and wraps implementation, evaluation, and remediation.
-Workers and reviewers never reset it. At the hard stop, open acceptance claims
-remain open.
+Timebox is the convergence envelope. Under [Triad](../triad/README.md) or
+[Hill-Climb](../hillclimb/README.md), one authorized AWT/CGP clock belongs to
+the Director or owning task and wraps execution, critique, and verification.
+Delegated lanes never reset it. At the hard stop, open claims remain open.
 
 Under [Codex Voice Optimizer](../codex-voice-optimizer/README.md), the owning
 task calculates the clock while CVO only relays established material state.

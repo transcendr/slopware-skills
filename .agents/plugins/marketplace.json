@@ -101,18 +101,6 @@
       "category": "Productivity"
     },
     {
-      "name": "coder-loop",
-      "source": {
-        "source": "local",
-        "path": "./plugins/coder-loop"
-      },
-      "policy": {
-        "installation": "AVAILABLE",
-        "authentication": "ON_INSTALL"
-      },
-      "category": "Productivity"
-    },
-    {
       "name": "t3-app-link",
       "source": {
         "source": "local",

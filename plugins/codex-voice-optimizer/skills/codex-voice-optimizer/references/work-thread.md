@@ -41,14 +41,12 @@ MSW does not enlarge your lane or authority. If the skill is unavailable in
 this task, tell the coordinator once and continue under this work-thread
 contract. Do not install it yourself and do not repeat the notice.
 
-## Apply selected CODER and Timebox layers
+## Apply selected opt-in kernel and Timebox layers
 
-When the briefing invokes `$coder-loop`, find that exact skill in the active
-catalog and read it before implementation. This task becomes the CODER
-coordinator and owns its internal decomposition, workers, independent
-reviewers, remediation, acceptance, cleanup, and postmortem. The voice
-coordinator remains the user-facing control plane and never manages those
-internal roles.
+When the briefing invokes `$mss`, `$hillclimb`, or `$triad`, find that exact
+skill in the active catalog and read it before substantive work. Own the
+requested structure, optimization, or coordination protocol inside your lane;
+the voice coordinator remains the user-facing control plane.
 
 When the briefing invokes `$timebox`, find that exact skill and bind only the
 forwarded requester or project authority. Own the original clock, deadline
@@ -57,8 +55,8 @@ the voice coordinator to calculate elapsed time, decide whether a boundary was
 crossed, reset the clock, or activate an extension.
 
 If a selected skill is unavailable, report that once. Do not silently emulate
-the requested CODER topology or Timebox protocol. Continue only when the
-missing layer is optional to the user's requested outcome.
+the requested protocol or Timebox clock. Continue only when the missing layer
+is optional to the user's requested outcome.
 
 ## Report at material boundaries
 

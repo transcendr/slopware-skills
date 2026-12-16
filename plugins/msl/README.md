@@ -67,16 +67,16 @@ When a draft drifts back toward machinery, one line restores it:
 
 ## In the Slopware Dev Stack
 
-MSL is the communication kernel. A direct [CODER
-Loop](../coder-loop/README.md) applies it after raw implementation and review
-evidence settles acceptance. When [Codex Voice
-Optimizer](../codex-voice-optimizer/README.md) controls CODER, CVO owns the
-single final MSL boundary before speech.
+MSL is the communication kernel. Under [Triad](../triad/README.md) or other
+multi-agent runs, apply it only after raw execution and critique evidence
+settles acceptance. When [Codex Voice
+Optimizer](../codex-voice-optimizer/README.md) controls the workstream, CVO
+owns the single final MSL boundary before speech.
 
 With [Timebox](../timebox/README.md), MSL reports only clock facts that change
 the reader's state or decision; the working task still owns the clock. Pair it
-with [MSW](../msw/README.md) when work admission should be as disciplined as
-the resulting language.
+with [MSW](../msw/README.md) and [MSS](../mss/README.md) when work admission
+and structural ownership should be as disciplined as the resulting language.
 
 Every layer works alone and remains independently installable. Compose only
 the layers you want. Free forever.

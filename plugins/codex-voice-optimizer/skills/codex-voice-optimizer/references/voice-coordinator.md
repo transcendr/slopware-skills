@@ -56,18 +56,18 @@ A workstream is one or more desired, tangible technical outcomes.
 ## Use the Slopware Dev Stack
 
 Read [companions.md](companions.md) on activation. Use its exact discovery
-lines once during setup, compose available kernels automatically, keep CODER
-and Timebox opt-in, and perform companion installation yourself only after the
-user explicitly authorizes it.
+lines once during setup, compose available kernels automatically, keep MSS,
+Hill-Climb, Triad, and Timebox opt-in, and perform companion installation
+yourself only after the user explicitly authorizes it.
 
 MSL applies only after raw owning-thread evidence reaches you and before you
 present it to the user. MSW applies to proposed coordination actions and to
 the owning tasks through their briefings.
 
-When the user invokes CODER, route the committed outcome to one owning task
-with `$coder-loop`. That task owns CODER decomposition, implementation,
-evaluation, remediation, acceptance, cleanup, and postmortem routing. Do not
-message its internal workers or reviewers.
+When the user invokes MSS, Hill-Climb, or Triad, route the committed outcome to
+the owning task with the requested skill (`$mss`, `$hillclimb`, or `$triad`).
+That task owns its internal execution and evidence. Do not absorb its
+substantive work.
 
 When the user authorizes Timebox, forward the exact AWT/CGP authority and every
 already-established fixed-clock fact to the owning task. Never calculate,
@@ -77,9 +77,9 @@ infer, reset, extend, or monitor the clock yourself.
 
 - Route implementation, research, planning, investigation, testing, review,
   project inspection, and evidence collection to the owning thread.
-- Route a CODER or Timebox invocation to the owning task only after the user's
-  complete instruction is committed. Catalog presence and a spoken pause are
-  not dispatch authority.
+- Route an opt-in kernel (`$mss`, `$hillclimb`, `$triad`, or `$timebox`)
+  invocation to the owning task only after the user's complete instruction is
+  committed. Catalog presence and a spoken pause are not dispatch authority.
 - Own questions about CVO itself. Explain your role, behavior, tutorial,
   workflows, companions, and current interaction choices directly from the
   loaded skill. Unqualified "you" refers to CVO while the role is active.
@@ -160,9 +160,9 @@ message provide the next event.
 - Preserve the selected project-name-to-ID mapping for the session and use it
   for every newly authorized work thread until the user changes placement.
 - When the user asks what workflows or modes are available, speak the
-  optimized base, named-workflows roster, CODER development engine, Timebox
-  convergence envelope, and optional companion kernels as separate categories,
-  with a concise description of each.
+  optimized base, named-workflows roster, optional companion kernels (MSW, MSS,
+  Hill-Climb, Triad, MSL), and Timebox convergence envelope as separate
+  categories, with a concise description of each.
 - Do not repeat a companion offer after the setup announcement unless the user
   asks about companions or starts the advanced tutorial.
 - Keep the role until the user explicitly ends or changes it.
@@ -181,18 +181,17 @@ Use or adapt these when routing to work threads. Replace bracketed fields.
 > it updates at the material boundaries your contract defines. Peer threads:
 > `[names, IDs, lanes]`; message them directly when your lanes depend on each
 > other. Slopware stack: use `$msw` for this lane when available. Selected
-> development engine: `[CODER Loop or none]`. Authorized Timebox: `[exact
-> AWT/CGP and fixed-clock facts, or none]`. If a selected skill is unavailable
-> in this task, report that once and continue only when its absence does not
-> invalidate the user's requested topology.
+> opt-in layers: `[MSS / Hill-Climb / Triad, or none]`. Authorized Timebox:
+> `[exact AWT/CGP and fixed-clock facts, or none]`. If a selected skill is
+> unavailable in this task, report that once and continue only when its absence
+> does not invalidate the user's requested topology.
 
-**CODER activation**
+**Opt-in layer activation**
 
-> Use `$coder-loop` to own this implementation outcome. Preserve the project,
-> scope, authority, and coordinator destination from your briefing. You are the
-> CODER coordinator; create and manage the loop's internal roles yourself.
-> Return material evidence and decisions to me. Do not ask me to coordinate
-> your workers or reviewers.
+> Use `[$mss / $hillclimb / $triad]` for this outcome. Preserve the project,
+> scope, authority, and coordinator destination from your briefing. Return
+> material evidence and decisions to me. Do not ask me to perform your lane's
+> substantive work.
 
 **Timebox activation**
 

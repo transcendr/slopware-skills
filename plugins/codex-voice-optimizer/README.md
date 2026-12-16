@@ -37,7 +37,7 @@ The skill is layered so each participant gets exactly its own contract:
 | [voice-coordinator.md](skills/codex-voice-optimizer/references/voice-coordinator.md) | How the coordinator operates: workstream setup, routing every utterance, keeping progress flowing back, going idle. |
 | [work-thread.md](skills/codex-voice-optimizer/references/work-thread.md) | The contract briefed into every work thread: own your lane, report at material boundaries, talk to peers directly, respect authority. |
 | [codex-app.md](skills/codex-voice-optimizer/references/codex-app.md) | Codex app mechanics: project discovery and placement, task tools, name-to-ID mappings, and the realtime inline route for visible chat artifacts. |
-| [companions.md](skills/codex-voice-optimizer/references/companions.md) | Slopware Dev Stack composition: MSL communication, MSW scope, CODER development, Timebox convergence, and permission-based setup. |
+| [companions.md](skills/codex-voice-optimizer/references/companions.md) | Slopware Dev Stack composition: MSL communication, MSW scope, MSS structure, Hill-Climb optimization, Triad coordination, Timebox convergence, and permission-based setup. |
 | [workflows/freeway.md](skills/codex-voice-optimizer/references/workflows/freeway.md) | Freeway: the named, opt-in high-throughput topology (below). |
 | [workflows/decision-walkthrough.md](skills/codex-voice-optimizer/references/workflows/decision-walkthrough.md) | Decision Walkthrough: opt-in, read-only pre-implementation convergence that closes material authority decisions one at a time by voice. |
 | [workflows/tutorial.md](skills/codex-voice-optimizer/references/workflows/tutorial.md) | Tutorial: teaching-first onboarding that explains the system before any optional live demonstration. |
@@ -51,39 +51,41 @@ New processes land there as they are battle-tested.
 ## The Slopware Dev Stack
 
 Codex Voice Optimizer is the stack's voice control plane. It works alone and
-can discover four independently installable companion layers:
+can discover six independently installable companion layers:
 
 | Component | Stack role | Contribution |
 | --- | --- | --- |
 | **Codex Voice Optimizer** | Control plane | Hands-free intent, routing, authority, and material progress |
-| [CODER Loop](../coder-loop/README.md) | Development engine | Bounded implementation, independent evaluation, remediation, acceptance, and evolving model routing |
-| [MSW Kernel](../msw/README.md) | Scope kernel | Necessary coordination, task families, findings, repairs, and proof |
+| [MSW Kernel](../msw/README.md) | Scope kernel | Necessary coordination, work, findings, repairs, and proof |
+| [MSS Kernel](../mss/README.md) | Structure kernel | One earliest, fresh owner per fact across sequential changes |
+| [Hill-Climb Kernel](../hillclimb/README.md) | Optimization kernel | Oracle-gated directional optimization with empirical noise and atomic reverts |
+| [Triad Protocol](../triad/README.md) | Coordination protocol | Separated Director, Critic, and Executor authorities with oracle-driven acceptance |
 | [Timebox](../timebox/README.md) | Convergence envelope | One explicitly authorized AWT/CGP clock owned by the work task |
 | [MSL Kernel](../msl/README.md) | Communication kernel | The final facts the user must understand or act on |
 
 ```text
 You speak
     -> CVO routes committed intent to an owning task
-    -> CODER owns implementation and independent evaluation when invoked
-    -> MSW admits necessary work when available
+    -> MSW / MSS / Hill-Climb / Triad govern work as invoked
     -> Timebox governs convergence when explicitly authorized
     -> evidence returns to CVO
     -> MSL admits the final user-facing facts when available
     -> CVO speaks the result
 ```
 
-MSL and MSW compose automatically when available. CODER and Timebox remain
-opt-in. CVO routes a committed CODER request to one owning task and never enters
-its internal worker and reviewer loop. CVO forwards exact Timebox authority to
-the owning task and never calculates, resets, extends, or monitors the clock.
+MSL and MSW compose automatically when available. MSS, Hill-Climb, Triad, and
+Timebox remain opt-in. CVO routes committed work to owning tasks and never
+absorbs their substantive work or internal loop. CVO forwards exact Timebox
+authority to the owning task and never calculates, resets, extends, or monitors
+the clock.
 
 During activation or the first workstream setup, the coordinator says once
-which kernels are active and which development layers are available, then
+which kernels are active and which companion layers are available, then
 continues immediately. Missing layers stay visible without repeated offers.
-Say "install MSL," "install MSW," "install CODER," "set up Timebox," or
-"install the full Slopware Dev Stack" to authorize exact setup. If direct
-setup is unavailable, CVO can put the commands in chat or generate a
-ready-to-send prompt for another Codex task.
+Say "install MSL," "install MSW," "install MSS," "install Hill-Climb," "install
+Triad," "set up Timebox," or "install the full Slopware Dev Stack" to authorize
+exact setup. If direct setup is unavailable, CVO can put the commands in chat
+or generate a ready-to-send prompt for another Codex task.
 
 Install any desired combination yourself:
 
@@ -91,7 +93,9 @@ Install any desired combination yourself:
 codex plugin marketplace add transcendr/slopware-skills
 codex plugin add msl@slopware-skills
 codex plugin add msw@slopware-skills
-codex plugin add coder-loop@slopware-skills
+codex plugin add mss@slopware-skills
+codex plugin add hillclimb@slopware-skills
+codex plugin add triad@slopware-skills
 codex plugin add timebox@slopware-skills
 ```
 
@@ -169,9 +173,10 @@ context. It still sends nothing. A live demonstration begins only when you
 explicitly ask to try the system against real Codex state, and each normal
 authority boundary continues to apply.
 
-The advanced tour explains CODER as the development engine, Timebox as the
-authorized convergence envelope, MSL and MSW as communication and scope
-kernels, and the exact setup path for any combination.
+The advanced tour explains MSS, Hill-Climb, and Triad as optional structural,
+optimization, and coordination layers, Timebox as the authorized convergence
+envelope, MSL and MSW as communication and scope kernels, and the exact setup
+path for any combination.
 
 ## What using it feels like
 

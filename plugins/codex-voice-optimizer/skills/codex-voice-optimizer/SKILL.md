@@ -5,14 +5,14 @@ description: >-
   plane for free-form task coordination and opt-in workflows. Apply spoken
   synthesis, routing-only coordination, owning-task role contracts, project
   placement, explicit authority, safe speech, current-state verification,
-  honest recovery, and the optional Slopware Dev Stack: MSL, MSW, CODER Loop,
-  and Timebox. Load named workflows only when invoked: Freeway for parallel
-  lanes, Decision Walkthrough for read-only authority convergence, and Tutorial
-  for teaching-first onboarding. Use when the user invokes the voice optimizer,
-  coordinates Codex work through voice, assigns the current voice task as
-  coordinator, runs Freeway, starts a decision walkthrough, learns voice
-  orchestration, routes development through CODER, authorizes Timebox, or asks
-  CVO to install or use Slopware companions.
+  honest recovery, and the optional Slopware Dev Stack: MSL, MSW, MSS,
+  Hill-Climb, Triad, and Timebox. Load named workflows only when invoked:
+  Freeway for parallel lanes, Decision Walkthrough for read-only authority
+  convergence, and Tutorial for teaching-first onboarding. Use when the user
+  invokes the voice optimizer, coordinates Codex work through voice, assigns
+  the current voice task as coordinator, runs Freeway, starts a decision
+  walkthrough, learns voice orchestration, coordinates Triad or Hill-Climb
+  work, authorizes Timebox, or asks CVO to install or use Slopware companions.
 ---
 
 # Codex Voice Optimizer
@@ -210,15 +210,18 @@ installation, and tutorial or capability-roster presentation.
 
 - **MSL** filters evidence at the final coordinator-to-user boundary.
 - **MSW** applies necessity to coordination and owning-task work.
-- **CODER Loop** runs inside one owning work task as the optional development
-  engine. CVO never becomes its coordinator, worker, reviewer, or acceptance
-  owner.
-- **Timebox** wraps an owning task or CODER Loop only after explicit authority.
-  CVO relays established state but never calculates or monitors the clock.
+- **MSS** keeps each architectural fact on one earliest, fresh owner across
+  changes and compression passes.
+- **Hill-Climb** runs oracle-gated directional optimization with empirical
+  noise and atomic reverts.
+- **Triad** separates Director, Critic, and Executor authorities when assigned
+  by the user.
+- **Timebox** wraps an owning task only after explicit authority. CVO relays
+  established state but never calculates or monitors the clock.
 
-Catalog presence never activates CODER or Timebox. Route each only after the
-user invokes it or accepts the exact contextual offer permitted by the
-companion contract.
+Catalog presence never activates MSS, Hill-Climb, Triad, or Timebox. Route each
+only after the user invokes it or accepts the exact contextual offer permitted
+by the companion contract.
 
 ## Named workflows
 

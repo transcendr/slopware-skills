@@ -1,17 +1,20 @@
 # Slopware Dev Stack companions
 
-Codex Voice Optimizer works alone. Optional Slopware companions improve four
+Codex Voice Optimizer works alone. Optional Slopware companions improve
 distinct boundaries without changing its routing-only topology:
 
 - **MSL** is the communication kernel. It admits the facts the user needs
   before CVO speaks them.
 - **MSW** is the scope kernel. It admits necessary coordination and owning-task
   work.
-- **CODER Loop** is the development engine. It owns bounded implementation,
-  fresh evaluation, remediation, acceptance, cleanup, and routing postmortem
-  inside an owning work task.
+- **MSS** is the structure kernel. It keeps each fact on one earliest, fresh
+  owner across changes and compression passes.
+- **Hill-Climb** is the directional optimization kernel. It gates iterative
+  improvement against a real oracle, empirical noise, and atomic reverts.
+- **Triad** is the multi-perspective coordination protocol. It separates
+  Director, Critic, and Executor authorities when assigned by the user.
 - **Timebox** is the convergence envelope. It places an explicitly authorized
-  AWT/CGP clock around the owning work task or CODER Loop.
+  AWT/CGP clock around the owning work task.
 
 There is no dependency, bundled copy, hook, background installer, or reduced
 base behavior when a companion is unavailable.
@@ -19,17 +22,19 @@ base behavior when a companion is unavailable.
 ## Discover companions once
 
 On activation, inspect the active skill catalog for exact skill names `msl`,
-`msw`, `coder-loop`, and `timebox`. Read each available companion's `SKILL.md`
-once before applying it. Catalog omission means unavailable to this task; it
-does not prove the plugin is absent from the machine.
+`msw`, `mss`, `hillclimb`, `triad`, and `timebox`. Read each available
+companion's `SKILL.md` once before applying it. Catalog omission means
+unavailable to this task; it does not prove the plugin is absent from the
+machine.
 
-MSL and MSW compose automatically when available. CODER and Timebox remain
-available until the user invokes them or accepts a contextually permitted
-offer. Catalog presence alone never starts implementation or a clock.
+MSL and MSW compose automatically when available. MSS, Hill-Climb, Triad, and
+Timebox remain available until the user invokes them or accepts a contextually
+permitted offer. Catalog presence alone never starts an optimization loop, a
+Triad run, or a clock.
 
 During activation or ordinary workstream setup, whichever comes first, speak
-one kernel line and one development-stack line. Use the selected lines
-verbatim and continue immediately. This is not a question gate.
+one kernel line and one companion-layers line. Use the selected lines verbatim
+and continue immediately. This is not a question gate.
 
 Kernel lines:
 
@@ -43,18 +48,17 @@ Kernel lines:
 - Only MSW available: "MSW is available for the work tasks. I can also add MSL
   to clean their updates before I speak them."
 
-Development-stack lines:
+Companion-layers lines:
 
-- Both available: "Development stack available: CODER Loop adds independently
-  reviewed implementation, and Timebox adds an authorized convergence clock."
-- Neither available: "Optional development stack: CODER Loop adds
-  independently reviewed implementation, and Timebox adds an authorized
-  convergence clock. I can install either whenever you want. Both are free
+- All available: "Optional layers available: MSS for structural ownership,
+  Hill-Climb for oracle-gated optimization, Triad for separated review
+  coordination, and Timebox for an authorized convergence clock."
+- None available: "Optional layers available to install: MSS, Hill-Climb,
+  Triad, and Timebox. I can install any of them whenever you want. All are free
   forever."
-- Only CODER available: "CODER Loop is available for independently reviewed
-  implementation. I can also add Timebox for an authorized convergence clock."
-- Only Timebox available: "Timebox is available when you authorize a clock. I
-  can also add CODER Loop for independently reviewed implementation."
+- Subset available: name the available layers from `{MSS, Hill-Climb, Triad,
+  Timebox}` in one short sentence and note that the remaining ones can be
+  installed on request.
 
 Do not repeat these discovery lines in the same voice task after the user
 declines, ignores, or acknowledges them. Discuss the stack again when the user
@@ -75,8 +79,9 @@ Walkthrough packets, user-requested summaries, and inline artifacts. Do not
 apply it while reading tasks, collecting evidence, or relaying facts between
 work tasks.
 
-When the owning task runs CODER, require evidence-complete material updates and
-apply MSL here. Do not ask CODER to compress the same user-facing report first.
+When an owning task runs Triad or Hill-Climb, require raw evidence-complete
+material updates and apply MSL here. Do not compress candidate evidence before
+critique or acceptance.
 
 MSL owns fact admission and reader-shaped phrasing. CVO owns spoken
 interaction, ordering, lettered choices, realtime directives, protocol
@@ -89,27 +94,19 @@ Apply MSW's deletion test to a proposed lane, task, status probe, follow-up, or
 coordination action. Admit it only when deleting it would leave the user's
 requested outcome unmet or unproven.
 
-Brief every owning work task to use `$msw` when available. A CODER task applies
-MSW to task-family, acceptance-claim, finding, repair, and proof admission.
-Missing MSW never changes the work-task contract or enlarges its authority.
+Brief every owning work task to use `$msw` when available. Pair with `$mss`
+when structural ownership or compression is requested. Missing MSW never
+changes the work-task contract or enlarges its authority.
 
-## Route implementation through CODER
+## Route opt-in MSS, Hill-Climb, and Triad
 
-CODER is opt-in. Activate it when the user invokes the CODER Loop, says to run
-the change through CODER, or accepts one concise offer made for an outcome that
-requires implementation plus independent evaluation. After a decline or
-non-selection, continue under the existing work-task behavior without repeating
-the offer.
+MSS, Hill-Climb, and Triad are opt-in. Activate each only when the user invokes
+it or explicitly assigns that topology.
 
-Route the committed outcome to one owning work task with `$coder-loop`, the
-project context, scope, authority, and material update destination. That task
-becomes the CODER coordinator. CVO never decomposes CODER task families,
-addresses its workers or reviewers, makes its acceptance decision, runs its
-postmortem, or archives its temporary tasks.
-
-CODER reports material progress, blockers, authority needs, and its terminal
-decision to CVO. The owning CODER task remains open unless the user separately
-asks to archive it.
+Route the committed outcome to the owning work task with the requested skill
+(`$mss`, `$hillclimb`, or `$triad`), the project context, scope, authority, and
+material update destination. CVO remains the voice control plane and never
+absorbs the owning task's implementation, critique, or oracle verification.
 
 ## Route an authorized Timebox
 
@@ -118,10 +115,10 @@ catalog presence. When the user supplies an AWT/CGP pair, invokes Timebox, or
 an applicable project policy requires it, forward the exact authority and
 fixed-clock facts to the owning task.
 
-The owning work task or CODER coordinator calculates, owns, and monitors the
-clock. CVO may relay established deadlines, material corrections, and hard-stop
-state after receiving them. CVO never calculates elapsed time, infers that a
-window ended, resets a clock, activates an extension, or acts as the independent
+The owning work task or Director calculates, owns, and monitors the clock. CVO
+may relay established deadlines, material corrections, and hard-stop state
+after receiving them. CVO never calculates elapsed time, infers that a window
+ended, resets a clock, activates an extension, or acts as the independent
 monitor.
 
 When the user names a real work window without invoking Timebox, offer once:
@@ -133,8 +130,8 @@ When the user names a real work window without invoking Timebox, offer once:
 
 Companion installation configures the coordinator, so CVO may perform it
 directly after explicit permission. Clear requests include "install MSL,"
-"install MSW," "install CODER," "set up Timebox," or "install the full
-Slopware Dev Stack."
+"install MSW," "install MSS," "install Hill-Climb," "install Triad," "set up
+Timebox," or "install the full Slopware Dev Stack."
 
 1. Inspect current state with `codex plugin marketplace list --json` and
    `codex plugin list --available --json`.
@@ -147,8 +144,8 @@ Slopware Dev Stack."
    exists but a requested plugin is absent from the available list, refresh it
    with `codex plugin marketplace upgrade slopware-skills --json`.
 4. Install only requested pending plugins with `codex plugin add
-   <plugin>@slopware-skills --json`, where `<plugin>` is `msl`, `msw`,
-   `coder-loop`, or `timebox`.
+   <plugin>@slopware-skills --json`, where `<plugin>` is `msl`, `msw`, `mss`,
+   `hillclimb`, `triad`, or `timebox`.
 5. Inspect state again and verify each requested plugin is installed and
    enabled. Report incomplete state instead of claiming success.
 6. Tell the user that a new Codex task is required, then put the matching
@@ -169,7 +166,8 @@ When the user asks what CVO supports, distinguish:
 
 - the optimized free-form voice control plane;
 - opt-in CVO workflows such as Freeway and Decision Walkthrough;
-- CODER as the optional development engine;
+- MSS, Hill-Climb, and Triad as optional structure, optimization, and
+  coordination layers;
 - Timebox as the optional convergence envelope; and
 - MSL and MSW as optional communication and scope kernels.
 

@@ -1,7 +1,7 @@
 {
   "name": "codex-voice-optimizer",
-  "version": "0.3.0",
-  "description": "Optimize Codex Voice as the hands-free control plane for work tasks, CODER development, Timebox convergence, and MSL or MSW kernels.",
+  "version": "0.4.0",
+  "description": "Optimize Codex Voice as the hands-free control plane for work tasks, Triad coordination, Timebox convergence, and MSW, MSS, Hill-Climb, or MSL kernels.",
   "author": {
     "name": "Slopware Engineer",
     "url": "https://x.com/aienginerd"
@@ -19,7 +19,9 @@
     "task-coordination",
     "multi-agent",
     "skill-composition",
-    "coder-loop",
+    "triad",
+    "hillclimb",
+    "minimum-sufficient-structure",
     "timebox",
     "minimum-sufficient-language",
     "minimum-sufficient-work",
@@ -29,7 +31,7 @@
   "interface": {
     "displayName": "Codex Voice Optimizer",
     "shortDescription": "Optimize Codex Voice for hands-free orchestration",
-    "longDescription": "Upgrade Codex Voice with ear-first communication, routing-only coordination, explicit authority, opt-in workflows, and composition with the optional CODER Loop, Timebox, MSL, and MSW layers.",
+    "longDescription": "Upgrade Codex Voice with ear-first communication, routing-only coordination, explicit authority, opt-in workflows, and composition with the optional MSW, MSS, Hill-Climb, Triad, Timebox, and MSL layers.",
     "developerName": "Slopware Engineer",
     "category": "Productivity",
     "capabilities": [
@@ -43,7 +45,7 @@
     "websiteURL": "https://github.com/transcendr/slopware-skills",
     "defaultPrompt": [
       "Use $codex-voice-optimizer to coordinate this work through my existing Codex tasks.",
-      "Use $codex-voice-optimizer and route this change through the CODER Loop.",
+      "Use $codex-voice-optimizer to coordinate this goal under Triad.",
       "Use $codex-voice-optimizer to show me the Slopware Dev Stack."
     ]
   }

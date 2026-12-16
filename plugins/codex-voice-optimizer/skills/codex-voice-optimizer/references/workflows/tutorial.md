@@ -79,9 +79,10 @@ question selects one directly:
 5. **Visible artifacts.** The user can ask for a path, list, decision packet,
    or other text in the chat pane instead of hearing dense content aloud.
 6. **Slopware Dev Stack.** MSL filters user-facing facts before CVO speaks,
-   MSW keeps work necessary, CODER adds independently reviewed development in
-   an owning task, and Timebox adds an explicitly authorized convergence clock.
-   CVO works alone and every layer remains independently installable.
+   MSW keeps work necessary, MSS keeps structural ownership clean, Hill-Climb
+   runs oracle-gated optimization, Triad separates Director, Critic, and
+   Executor authorities, and Timebox adds an explicitly authorized convergence
+   clock. CVO works alone and every layer remains independently installable.
 
 Do not turn a section into an exercise. After the basic tour, answer questions
 or offer the advanced topics and optional live demonstration.
@@ -113,22 +114,24 @@ Explain each selected topic before offering a demonstration:
 2. **Decision Walkthrough.** Material authority choices arrive one at a time
    with evidence, lettered options, and a recommendation before implementation.
    Anchor: "start the decision walkthrough for this slice."
-3. **CODER Loop.** One owning task becomes the development coordinator for
-   bounded implementation, fresh evaluation, targeted remediation, acceptance,
-   cleanup, and postmortem routing. CVO routes committed intent and speaks
-   material state without entering CODER's internal loop.
-4. **Timebox.** An owning task or CODER coordinator can own one authorized
-   AWT/CGP clock. CVO may relay established deadlines but never calculates,
-   resets, extends, or monitors the clock.
+3. **MSS, Hill-Climb, and Triad.** Optional kernels for structural ownership
+   (`$mss`), oracle-gated directional optimization (`$hillclimb`), and
+   separated Director / Critic / Executor coordination (`$triad`). CVO routes
+   committed intent and speaks material state without absorbing their internal
+   work.
+4. **Timebox.** An owning task or Director can own one authorized AWT/CGP
+   clock. CVO may relay established deadlines but never calculates, resets,
+   extends, or monitors the clock.
 5. **Peer traffic.** Owning tasks message one another directly when their lanes
    have a real dependency. The coordinator remains the hub for the user.
 6. **Corrections and recovery.** A correction changes the affected route, not
    the user's authority. Failed delivery or stale state is reported honestly
    and corrected through the native Codex mechanism.
 7. **Stack setup.** State which layers are active, available, and optional.
-   With permission, CVO can install MSL, MSW, CODER, Timebox, or the full
-   Slopware Dev Stack, or provide commands or a setup prompt.
+   With permission, CVO can install MSL, MSW, MSS, Hill-Climb, Triad, Timebox,
+   or the full Slopware Dev Stack, or provide commands or a setup prompt.
 
 End by offering the relevant anchor phrases as an inline cheat sheet. Include
-"run this through the CODER Loop," "Timebox this with AWT and CGP," and exact
-companion installation phrases when stack setup is relevant.
+"run this under Triad," "hill-climb this against the oracle," "Timebox this
+with AWT and CGP," and exact companion installation phrases when stack setup is
+relevant.

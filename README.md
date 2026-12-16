@@ -18,31 +18,31 @@ Portable, individually installable skills and plugins for AI coding agents by
 | [MSS Kernel](plugins/mss/README.md) | Skill and plugin | Keep each fact on one earliest, fresh owner across changes and compression passes. |
 | [Hill-Climb Kernel](plugins/hillclimb/README.md) | Skill and plugin | Run oracle-gated directional optimization with empirical noise and atomic reverts. |
 | [Triad Protocol](plugins/triad/README.md) | Skill and plugin | Coordinate complex work under separated Director, Critic, and Executor authorities. |
-| [CODER Loop](plugins/coder-loop/README.md) | Codex skill and plugin | Optimize Codex development through bounded work, fresh evaluation, and evidence-scoped remediation. |
 | [Codex Voice Optimizer](plugins/codex-voice-optimizer/README.md) | Codex skill and plugin | Optimize Codex Voice for hands-free orchestration across owning work threads. |
 | [Codex App Link](plugins/codex-app-link/README.md) | Claude Code skill and plugin | Let Claude Code start Codex threads and work with open desktop, terminal, and Tern chats. |
 | [T3 App Link](plugins/t3-app-link/README.md) | Skill and plugin | Monitor Codex and Claude threads in T3; dispatch with native T3 tools. |
 
 Each package has its own documentation and remains independently installable.
+Retired and obsolete packages kept for historical reference live in
+[archive/](archive/README.md).
 
 ## The Slopware Dev Stack
 
-> **A modular Codex-native stack that removes waste at every development
-> boundary. Install one layer or compose the stack. Free forever.**
+> **A modular, composable stack of small kernels that removes waste at every
+> development boundary. Install one layer or compose the stack. Free forever.**
 
 | Component | Stack role | Contribution |
 | --- | --- | --- |
 | [Codex Voice Optimizer](plugins/codex-voice-optimizer/README.md) | Control plane | Hands-free intent, routing, authority, and material progress |
-| [CODER Loop](plugins/coder-loop/README.md) | Development engine | Bounded implementation, independent evaluation, remediation, acceptance, and evolving model routing |
-| [MSW Kernel](plugins/msw/README.md) | Scope kernel | Necessary coordination, work, findings, repairs, and proof |
+| [MSW Kernel](plugins/msw/README.md) | Scope kernel | Necessary work, proof, and stopping at the fixed point |
+| [MSS Kernel](plugins/mss/README.md) | Structure kernel | One earliest, fresh owner per fact across sequential changes |
+| [Hill-Climb Kernel](plugins/hillclimb/README.md) | Optimization kernel | Oracle-gated directional improvement with empirical noise and atomic reverts |
+| [Triad Protocol](plugins/triad/README.md) | Coordination protocol | Separated Director, Critic, and Executor authorities with oracle-driven acceptance |
 | [Timebox](plugins/timebox/README.md) | Convergence envelope | One explicitly authorized AWT/CGP clock around the work |
-| [MSL Kernel](plugins/msl/README.md) | Communication kernel | The final facts the user must understand or act on |
+| [MSL Kernel](plugins/msl/README.md) | Communication kernel | The final facts the reader must understand or act on |
 
-The product story is simple: CVO controls it. CODER builds it. MSW keeps it
-necessary. Timebox makes an authorized run converge. MSL makes the result
-clear. Every package works alone; together they form an evidence-evolving,
-high-efficiency agentic development system without a hard dependency or shared
-runtime.
+Every package works alone; together they compose cleanly without a hard
+dependency, shared runtime, or heavy workflow ceremony.
 
 ---
 
@@ -407,73 +407,6 @@ cp -R slopware-skills/plugins/timebox/skills/timebox ~/.agents/skills/timebox
 
 ---
 
-## CODER Loop
-
-> **Codex Optimized Development, Evaluation, and Remediation.**
-
-[Package documentation](plugins/coder-loop/README.md) ·
-[Skill source](plugins/coder-loop/skills/coder-loop/SKILL.md)
-
-The CODER Loop turns complex implementation into coherent task families with one owner
-each, then sends every completed candidate through a fresh independent review.
-Only observations that leave an acceptance claim unmet or unsupported become
-repair work. After a repair, the CODER Loop rechecks the claims that could have changed
-instead of discarding unrelated evidence or repeating the entire review for
-show.
-
-The parent remains orchestration-only and owns final acceptance. Workers own
-implementation, reviewers stay read-only, and delegation never expands commit,
-publication, deployment, or other external-write authority.
-
-The CODER Loop uses collaboration subagents for its normal worker, repair,
-integration, and review roles. It can pair inherited working context with a
-selected model and reasoning effort through the `fork_turns: "99"` Subagents
-V2 route, while fresh independent reviewers start without inherited reasoning.
-
-With separate user permission, top-level Codex tasks remain available for
-genuine lifecycle or placement needs. Temporary fallback tasks are archived
-after their terminal result and evidence have been captured. A postmortem then
-uses the completed loop evidence to calibrate future model routing without
-weakening independent review or changing a default from one success.
-
-The CODER Loop has no fixed agent count or hard-coded model roster. If the task
-is one coherent family, it uses one worker and one fresh reviewer. If Codex
-cannot supply a fresh review context, the skill stops and does not pretend that
-self-review is independent.
-
-Start with `Start the CODER Loop tutorial` for a teaching-only walkthrough, or
-say `Show me the Slopware Dev Stack` to see how MSW, Timebox, MSL, and CVO
-compose around the loop. CODER announces available companions once and can
-install exact requested layers with permission.
-
-## Install the CODER Loop
-
-### Codex
-
-This installs from the repository's free-form Git marketplace. It does not
-require submission to the official plugin directory.
-
-```bash
-codex plugin marketplace add transcendr/slopware-skills
-codex plugin add coder-loop@slopware-skills
-```
-
-### skills.sh
-
-```bash
-npx skills add https://github.com/transcendr/slopware-skills/tree/main/plugins/coder-loop/skills/coder-loop -g -a codex
-```
-
-### Generic `~/.agents/skills` for Codex
-
-```bash
-git clone https://github.com/transcendr/slopware-skills.git
-mkdir -p ~/.agents/skills
-cp -R slopware-skills/plugins/coder-loop/skills/coder-loop ~/.agents/skills/coder-loop
-```
-
----
-
 ## Codex Voice Optimizer
 
 > **You speak. The coordinator routes. The work threads own the work.**
@@ -507,25 +440,27 @@ voice coordinator.
 ### Slopware Dev Stack
 
 Codex Voice Optimizer works alone as the voice control plane. It automatically
-composes available MSL and MSW kernels, exposes CODER as the opt-in development
-engine, and exposes Timebox as the opt-in convergence envelope.
+composes available MSL and MSW kernels and exposes MSS, Hill-Climb, Triad, and
+Timebox as opt-in companion layers.
 
 ```text
-You -> CVO routing -> CODER development when invoked
-    -> MSW work admission -> Timebox convergence when authorized
+You -> CVO routing -> MSW / MSS / Hill-Climb / Triad as invoked
+    -> Timebox convergence when authorized
     -> task evidence -> MSL fact admission -> CVO speech
 ```
 
 On activation or first workstream setup, CVO announces active kernels and
-available development layers once and continues. With permission, it can
-install MSL, MSW, CODER, Timebox, or the full Slopware Dev Stack, verify the
-requested state, and tell you to start a new Codex task. There is no hard
-dependency, hook, background installer, or repeated prompt.
+available companion layers once and continues. With permission, it can install
+MSL, MSW, MSS, Hill-Climb, Triad, Timebox, or the full Slopware Dev Stack,
+verify the requested state, and tell you to start a new Codex task. There is no
+hard dependency, hook, background installer, or repeated prompt.
 
 [Companion contract](plugins/codex-voice-optimizer/skills/codex-voice-optimizer/references/companions.md) ·
 [MSL Kernel](plugins/msl/README.md) ·
 [MSW Kernel](plugins/msw/README.md) ·
-[CODER Loop](plugins/coder-loop/README.md) ·
+[MSS Kernel](plugins/mss/README.md) ·
+[Hill-Climb Kernel](plugins/hillclimb/README.md) ·
+[Triad Protocol](plugins/triad/README.md) ·
 [Timebox](plugins/timebox/README.md)
 
 ```text
@@ -673,19 +608,6 @@ plugins/
     skills/timebox/
       SKILL.md
       references/independent-monitor.md
-  coder-loop/
-    .codex-plugin/plugin.json
-    README.md
-    skills/coder-loop/
-      SKILL.md
-      references/
-        companions.md
-        codex.md
-        postmortem.md
-        review-kernel.md
-        role-contracts.md
-        workflows/
-          tutorial.md
   codex-app-link/
     .claude-plugin/plugin.json
     README.md
@@ -715,6 +637,9 @@ plugins/
           decision-walkthrough.md
           freeway.md
           tutorial.md
+archive/
+  README.md
+  coder-loop/                       Retired; kept for reference only
 ```
 
 Each future package gets its own `plugins/<name>/` directory and marketplace
