@@ -1,0 +1,4 @@
+interface:
+  display_name: "MSS Kernel"
+  short_description: "Keep each fact on one earliest, fresh owner"
+  default_prompt: "Use $mss to apply the MSS Kernel to keep each fact on one earliest, fresh owner."

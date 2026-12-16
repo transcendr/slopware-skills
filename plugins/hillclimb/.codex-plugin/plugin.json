@@ -1,0 +1,34 @@
+{
+  "name": "hillclimb",
+  "version": "0.1.0",
+  "description": "The Hill-Climb Kernel for oracle-gated directional optimization with empirical noise and atomic reverts.",
+  "author": {
+    "name": "Slopware Engineer",
+    "url": "https://x.com/aienginerd"
+  },
+  "homepage": "https://github.com/transcendr/slopware-skills",
+  "repository": "https://github.com/transcendr/slopware-skills",
+  "license": "CC-BY-4.0",
+  "keywords": [
+    "hillclimb",
+    "hill-climbing",
+    "optimization",
+    "benchmarking",
+    "ai-agents"
+  ],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Hill-Climb Kernel",
+    "shortDescription": "Oracle-gated directional optimization with atomic reverts",
+    "longDescription": "Apply the Hill-Climb Kernel to run open-ended directional optimization against an unchanging baseline, empirical noise floor, declared change class, and atomic keep or whole revert.",
+    "developerName": "Slopware Engineer",
+    "category": "Productivity",
+    "capabilities": [
+      "Instructions"
+    ],
+    "websiteURL": "https://github.com/transcendr/slopware-skills",
+    "defaultPrompt": [
+      "Use $hillclimb to optimize this objective against its real oracle."
+    ]
+  }
+}

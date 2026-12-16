@@ -32,6 +32,24 @@
       "category": "productivity"
     },
     {
+      "name": "mss",
+      "description": "Minimum Sufficient Structure: keep each fact on one earliest, fresh owner across changes and compression passes.",
+      "source": "./plugins/mss",
+      "category": "productivity"
+    },
+    {
+      "name": "hillclimb",
+      "description": "Hill-Climb Kernel: oracle-gated directional optimization with empirical noise and atomic reverts.",
+      "source": "./plugins/hillclimb",
+      "category": "productivity"
+    },
+    {
+      "name": "triad",
+      "description": "Triad Protocol: coordinate complex work under separated Director, Critic, and Executor authorities.",
+      "source": "./plugins/triad",
+      "category": "productivity"
+    },
+    {
       "name": "codex-app-link",
       "description": "Let Claude Code start Codex threads and work with open desktop, terminal, and Tern chats.",
       "source": "./plugins/codex-app-link",

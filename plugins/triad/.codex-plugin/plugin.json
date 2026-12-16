@@ -1,0 +1,34 @@
+{
+  "name": "triad",
+  "version": "0.1.0",
+  "description": "The Triad Protocol for multi-perspective work under separated Director, Critic, and Executor authorities.",
+  "author": {
+    "name": "Slopware Engineer",
+    "url": "https://x.com/aienginerd"
+  },
+  "homepage": "https://github.com/transcendr/slopware-skills",
+  "repository": "https://github.com/transcendr/slopware-skills",
+  "license": "CC-BY-4.0",
+  "keywords": [
+    "triad",
+    "coordination",
+    "multi-agent",
+    "review",
+    "ai-agents"
+  ],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Triad Protocol",
+    "shortDescription": "Separated Director, Critic, and Executor authorities",
+    "longDescription": "Apply the Triad Protocol when work is assigned to three separated authorities — Director, Critic, and Executor — with bounded pre-work critique, disjoint lanes, and oracle-driven acceptance.",
+    "developerName": "Slopware Engineer",
+    "category": "Productivity",
+    "capabilities": [
+      "Instructions"
+    ],
+    "websiteURL": "https://github.com/transcendr/slopware-skills",
+    "defaultPrompt": [
+      "Use $triad with Director, Critic, and Executor to complete this goal."
+    ]
+  }
+}

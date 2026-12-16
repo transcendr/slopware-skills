@@ -1,0 +1,19 @@
+{
+  "name": "triad",
+  "version": "0.1.0",
+  "description": "The Triad Protocol for multi-perspective work under separated Director, Critic, and Executor authorities.",
+  "author": {
+    "name": "Slopware Engineer",
+    "url": "https://x.com/aienginerd"
+  },
+  "homepage": "https://github.com/transcendr/slopware-skills",
+  "repository": "https://github.com/transcendr/slopware-skills",
+  "license": "CC-BY-4.0",
+  "keywords": [
+    "triad",
+    "coordination",
+    "multi-agent",
+    "review",
+    "ai-agents"
+  ]
+}

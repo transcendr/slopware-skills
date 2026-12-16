@@ -1,0 +1,4 @@
+interface:
+  display_name: "Hill-Climb Kernel"
+  short_description: "Oracle-gated directional optimization with atomic reverts"
+  default_prompt: "Use $hillclimb to run oracle-gated optimization with empirical noise and atomic reverts."

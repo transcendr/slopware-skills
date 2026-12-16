@@ -15,6 +15,9 @@ Portable, individually installable skills and plugins for AI coding agents by
 | [MSW Hook](plugins/msw-hook/README.md) | Optional plugin | Reinforce the MSW Kernel once at session context boundaries. |
 | [MSL Kernel](plugins/msl/README.md) | Skill and plugin | Report only what the reader must act on, in a form they can check. |
 | [Timebox](plugins/timebox/README.md) | Skill and plugin | Converge authorized work inside AWT and a closeout-only CGP. |
+| [MSS Kernel](plugins/mss/README.md) | Skill and plugin | Keep each fact on one earliest, fresh owner across changes and compression passes. |
+| [Hill-Climb Kernel](plugins/hillclimb/README.md) | Skill and plugin | Run oracle-gated directional optimization with empirical noise and atomic reverts. |
+| [Triad Protocol](plugins/triad/README.md) | Skill and plugin | Coordinate complex work under separated Director, Critic, and Executor authorities. |
 | [CODER Loop](plugins/coder-loop/README.md) | Codex skill and plugin | Optimize Codex development through bounded work, fresh evaluation, and evidence-scoped remediation. |
 | [Codex Voice Optimizer](plugins/codex-voice-optimizer/README.md) | Codex skill and plugin | Optimize Codex Voice for hands-free orchestration across owning work threads. |
 | [Codex App Link](plugins/codex-app-link/README.md) | Claude Code skill and plugin | Let Claude Code start Codex threads and work with open desktop, terminal, and Tern chats. |
@@ -241,6 +244,89 @@ npx skills add transcendr/slopware-skills --skill msl -g
 git clone https://github.com/transcendr/slopware-skills.git
 mkdir -p ~/.agents/skills
 cp -R slopware-skills/plugins/msl/skills/msl ~/.agents/skills/msl
+```
+
+---
+
+## MSS Kernel: Minimum Sufficient Structure
+
+> **One owner per fact. Earliest stage. Fresh across every transition.**
+
+[Package documentation](plugins/mss/README.md) ·
+[Skill source](plugins/mss/skills/mss/SKILL.md)
+
+Minimum Sufficient Structure is the structural sibling of MSW and MSL. MSW
+decides what work is necessary for a single contract; MSS governs where and how
+admitted facts sit so sequential changes do not accumulate duplicated
+predicates, late decisions, or stale carried state.
+
+```text
+Use $mss to audit and unify ownership in <scope>:
+<task>
+```
+
+### Install the MSS Kernel
+
+```bash
+codex plugin add mss@slopware-skills
+claude plugin install mss@slopware-skills
+npx skills add transcendr/slopware-skills --skill mss -g
+```
+
+---
+
+## Hill-Climb Kernel
+
+> **Real oracle. Empirical noise. Atomic keep or whole revert.**
+
+[Package documentation](plugins/hillclimb/README.md) ·
+[Skill source](plugins/hillclimb/skills/hillclimb/SKILL.md)
+
+The Hill-Climb Kernel governs open-ended directional optimization — performance,
+visual quality, feel, or architecture — where done is a frontier rather than a
+binary fixed point. It fixes an unchanging baseline, derives noise empirically
+from repeated unchanged runs, declares `exact` or `bounded` class before each
+atomic change, and reverts whole on regression or proxy claims.
+
+```text
+Use $hillclimb to improve <objective> using <oracle>:
+<scope>
+```
+
+### Install the Hill-Climb Kernel
+
+```bash
+codex plugin add hillclimb@slopware-skills
+claude plugin install hillclimb@slopware-skills
+npx skills add transcendr/slopware-skills --skill hillclimb -g
+```
+
+---
+
+## Triad Protocol
+
+> **Three separated authorities. No self-grading. Oracle wins.**
+
+[Package documentation](plugins/triad/README.md) ·
+[Skill source](plugins/triad/skills/triad/SKILL.md)
+
+The Triad Protocol coordinates multi-perspective work when the requester assigns
+three separated authorities: Director (frame, oracle, schedule, acceptance),
+Critic (pre-work frame sharpening and post-work audit; edits nothing; no
+schedule or process recommendations), and Executor (implementation and proof
+inside locked disjoint lanes).
+
+```text
+Use $triad with <director>, <critic>, and <executor> to complete:
+<goal>
+```
+
+### Install the Triad Protocol
+
+```bash
+codex plugin add triad@slopware-skills
+claude plugin install triad@slopware-skills
+npx skills add transcendr/slopware-skills --skill triad -g
 ```
 
 ---
@@ -565,6 +651,21 @@ plugins/
     .claude-plugin/plugin.json
     README.md
     skills/msl/SKILL.md
+  mss/
+    .codex-plugin/plugin.json
+    .claude-plugin/plugin.json
+    README.md
+    skills/mss/SKILL.md
+  hillclimb/
+    .codex-plugin/plugin.json
+    .claude-plugin/plugin.json
+    README.md
+    skills/hillclimb/SKILL.md
+  triad/
+    .codex-plugin/plugin.json
+    .claude-plugin/plugin.json
+    README.md
+    skills/triad/SKILL.md
   timebox/
     .codex-plugin/plugin.json
     .claude-plugin/plugin.json

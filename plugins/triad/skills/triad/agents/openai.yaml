@@ -1,0 +1,4 @@
+interface:
+  display_name: "Triad Protocol"
+  short_description: "Separated Director, Critic, and Executor authorities"
+  default_prompt: "Use $triad to coordinate Director, Critic, and Executor under separated authorities."

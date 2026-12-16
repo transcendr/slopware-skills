@@ -1,0 +1,34 @@
+{
+  "name": "mss",
+  "version": "0.1.0",
+  "description": "The Minimum Sufficient Structure principle and its lightweight structural kernel for AI agents.",
+  "author": {
+    "name": "Slopware Engineer",
+    "url": "https://x.com/aienginerd"
+  },
+  "homepage": "https://github.com/transcendr/slopware-skills",
+  "repository": "https://github.com/transcendr/slopware-skills",
+  "license": "CC-BY-4.0",
+  "keywords": [
+    "mss",
+    "minimum-sufficient-structure",
+    "architecture",
+    "refactoring",
+    "ai-agents"
+  ],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "MSS Kernel",
+    "shortDescription": "Keep each fact on one earliest, fresh owner",
+    "longDescription": "Apply the Minimum Sufficient Structure principle through a compact kernel that keeps each fact on one earliest, fresh owner across changes and compression passes.",
+    "developerName": "Slopware Engineer",
+    "category": "Productivity",
+    "capabilities": [
+      "Instructions"
+    ],
+    "websiteURL": "https://github.com/transcendr/slopware-skills",
+    "defaultPrompt": [
+      "Use $mss to audit and unify ownership in this scope."
+    ]
+  }
+}

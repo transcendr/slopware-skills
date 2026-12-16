@@ -25,8 +25,9 @@ halt ; report
 
 Every proposed action enters as a claim. The action is admitted only when
 deleting it would leave the requested outcome unmet or unproven. Necessary work
-must be completed and proven; unnecessary work is rejected. The agent stops
-when the contract is proven and no remaining claim passes.
+must be completed and proven in the task's actual inputs and environment;
+unnecessary work is rejected. The agent stops when the contract is proven and
+no remaining claim passes.
 
 The kernel applies to implementation, debugging, review, research, planning,
 and documentation, not only to code size. The original
@@ -66,10 +67,12 @@ test with one line:
 
 ## In the Slopware Dev Stack
 
-MSW is the scope kernel. Inside the [CODER Loop](../coder-loop/README.md), it
-admits necessary task families, acceptance claims, reviewer findings, repairs,
-and proof. Under [Timebox](../timebox/README.md), MSW decides what work remains
-necessary while the authorized clock governs convergence.
+MSW is the scope kernel. A request that names an outcome that can be met is
+MSW's; one that names a direction to improve belongs to
+[Hill-Climb](../hillclimb/README.md). Pair MSW with [MSS](../mss/README.md) to
+keep architectural ownership clean across changes, with
+[Triad](../triad/README.md) when three separated authorities coordinate the
+work, and with [Timebox](../timebox/README.md) to govern clock convergence.
 
 [Codex Voice Optimizer](../codex-voice-optimizer/README.md) applies MSW to
 coordination and owning work while retaining voice routing, project placement,

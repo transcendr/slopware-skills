@@ -53,6 +53,42 @@
       "category": "Productivity"
     },
     {
+      "name": "mss",
+      "source": {
+        "source": "local",
+        "path": "./plugins/mss"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    },
+    {
+      "name": "hillclimb",
+      "source": {
+        "source": "local",
+        "path": "./plugins/hillclimb"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    },
+    {
+      "name": "triad",
+      "source": {
+        "source": "local",
+        "path": "./plugins/triad"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    },
+    {
       "name": "codex-voice-optimizer",
       "source": {
         "source": "local",

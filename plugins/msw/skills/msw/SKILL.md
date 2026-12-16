@@ -39,8 +39,19 @@ for *necessary*. A claim that fails receives one line in the report, never a
 fix, an investigation, or a deferred follow-up.
 
 **do ; prove**: the smallest reliable act that closes the gap, and evidence
-sized to the claim it settles. An unproven act keeps its claim alive; a proven
+sized to the claim it settles. Evidence observes the outcome the contract names,
+in the task's actual inputs and environment; a measurement of something else
+(work removed, calls saved, a model's prediction) proves that other thing. A
+discrepancy on the contract's own criteria is a claim: an act that makes the
+criteria pass while the discrepancy's cause is unknown closes nothing and leaves
+the claim open as unexplained. An unproven act keeps its claim alive; a proven
 one closes it, and re-proving a closed claim is itself an inadmissible claim.
+
+**round**: from one evaluation of the open claims to the next, with the acts
+and proofs between them.
+
+**evidence**: observations from execution or inspection. A new reproduction is
+new evidence; a new reading of old evidence is not.
 
 **halt**: the fixed point: contract proven, no remaining claim passes. Not
 reviewer silence; not exhausted imagination. Halting before the fixed point and
@@ -52,15 +63,15 @@ the user's attention, one line each. Nothing else.
 ## Fuses: outside the program, for when its evaluator fails
 
 ```text
-rounds = 3            → halt anyway ; report open items, do not chase them
-claim born in round n+1, visible in round n   → rejected
+a round admits new claims and ends with no fewer open claims than it began → halt anyway ; report open items, do not chase them
+claim born in round n+1 on evidence already held in round n                → rejected
 ```
 
 ## No unauthoritative limits
 
 Never invent a limit. A cap, threshold, quota, budget, timeout, retry or round
-count, file or line count, acceptance-criterion count, agent count, or similar
-constraint is admissible only when its exact value is:
+count, file or line count, acceptance-criterion count, agent count, tolerance,
+or similar constraint is admissible only when its exact value is:
 
 - explicitly required by the requester;
 - imposed by an applicable technical or platform contract;
@@ -192,18 +203,12 @@ proof where sufficient. Removing code creates no obligation to add code.
 Reject a failed claim with one report line. Do not turn it into an investigation,
 fix, or deferred follow-up.
 
-This skill works alone. If MSL is also installed, use this skill to decide what
-work is necessary and MSL to report it. If Codex Voice Optimizer is active,
-apply this kernel to its coordination claims and owning work threads while CVO
-owns routing, project placement, roles, authority, and speech.
-
-If the CODER Loop is active, apply this kernel to task-family,
-acceptance-claim, finding, repair, and proof admission while CODER owns
-decomposition, independent review, remediation, and acceptance. The
-three-round fuse applies only when this kernel's evaluator fails; it is not a
-default CODER review-round limit.
-
-If Timebox is active, use this kernel to decide what work remains necessary and
-Timebox to govern how that work converges inside the authorized clock. A hard
-stop reports open claims honestly; it never changes the necessity or proof
-test.
+This skill works alone. A request that names an outcome that can be met is
+MSW's; one that names a direction to improve belongs to `hillclimb`, if
+installed. If MSL is also installed, use this skill to decide what work is
+necessary and MSL to report it. If Codex Voice Optimizer is active, apply this
+kernel to its coordination claims and owning work threads while CVO owns
+routing, project placement, roles, authority, and speech. If Timebox is active,
+use this kernel to decide what work remains necessary and Timebox to govern how
+that work converges inside the authorized clock; a hard stop reports open
+claims honestly and never changes the necessity or proof test.
